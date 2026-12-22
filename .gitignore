@@ -32,20 +32,19 @@ Desktop.ini
 .env.*
 !.env.example
 
-# Whole-slide images and GDC downloads
+# Whole-slide images
 *.svs
 *.ndpi
 *.mrxs
 *.scn
 *.tif
 *.tiff
-*.tar.gz
-*.zip
-gdc_download_*
-MANIFEST.txt
 
-# Generated analysis artifacts
-mini_thesis/preview/
-mini_thesis/results/*.npy
-mini_thesis/reference_theses/_extracted/
-mini_thesis/__pycache__/
+# Lab images, derived results, and local thesis files
+rois/
+figures/
+preview/
+results/
+reference_theses/
+roi_metadata.json
+*.docx

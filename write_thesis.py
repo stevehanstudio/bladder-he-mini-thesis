@@ -134,7 +134,7 @@ def main():
         "Educational Institution: ________________________________",
         "Name of Guide / Mentor: Dr. Jit Sarkar, MBBS, PhD",
         "Date: 21 December 2026",
-        "Analysis script: mini_thesis/run_mini_thesis.py (run locally; laboratory images were not uploaded)",
+        "Analysis script: run_mini_thesis.py (run locally; laboratory images were not uploaded)",
     ]
     for line in meta:
         p = doc.add_paragraph()
