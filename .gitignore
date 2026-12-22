@@ -17,8 +17,6 @@ env/
 *.nbconvert.ipynb
 notebooks/*.html
 notebooks/.ipynb_checkpoints/
-# Executed notebooks embed confidential H&E images and derived results
-notebooks/*.ipynb
 
 # OS / editor
 .DS_Store

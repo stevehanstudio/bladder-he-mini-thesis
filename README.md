@@ -2,7 +2,7 @@
 
 This folder holds the mini-thesis analysis for the OmicsLogic **Applied Computational Pathology** workshop. The analysis uses slide `PH 001 C13_085117.svs` from ongoing research in the Peng He Lab CellDIVE bladder project at UCSF.
 
-These H&E images are not to be shared. Do not upload the SVS, ROI PNGs, figures, or thesis to a shared drive, public notebook, or other external location.
+The source SVS, ROI PNGs, figures, masks, and thesis document stay local. The resolution-comparison notebook may be uploaded to GitHub.
 
 ## Files
 
@@ -17,7 +17,7 @@ These H&E images are not to be shared. Do not upload the SVS, ROI PNGs, figures,
 - `experiments/compare_resolution.py` 20x versus 40x Cellpose comparison; outputs stay local
 - `notebooks/01_resolution_comparison.ipynb` documented review of the resolution comparison
 
-The executed notebook embeds confidential H&E images and results. Keep it local. Clear outputs before any public share.
+The executed notebook embeds H&E crops, plots, and measurements from the resolution comparison.
 
 ## Rerun
 
