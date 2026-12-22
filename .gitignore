@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+*.nbconvert.ipynb
+
+# OS / editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
+*.code-workspace
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Whole-slide images and GDC downloads
+*.svs
+*.ndpi
+*.mrxs
+*.scn
+*.tif
+*.tiff
+*.tar.gz
+*.zip
+gdc_download_*
+MANIFEST.txt
+
+# Generated analysis artifacts
+mini_thesis/preview/
+mini_thesis/results/*.npy
+mini_thesis/reference_theses/_extracted/
+mini_thesis/__pycache__/
