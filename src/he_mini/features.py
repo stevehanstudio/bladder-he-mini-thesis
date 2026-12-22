@@ -48,12 +48,16 @@ def extract_feature_matrix(
     mpp: float,
     roi_id: str,
     origin_xy: tuple[int, int],
+    vmin: float | None = None,
+    vmax: float | None = None,
+    n_levels: int = 32,
+    min_pairs: int = 16,
 ) -> pd.DataFrame:
     morph = extract_morphology(masks, mpp, primary_perimeter="crofton")
     intensity = extract_intensity_features(rgb, masks)
     stains = separate_stains(rgb)
-    quantized = quantize_channel(stains["hematoxylin_od"], n_levels=32)
-    texture = extract_haralick_table(quantized, masks)
+    quantized = quantize_channel(stains["hematoxylin_od"], n_levels=n_levels, vmin=vmin, vmax=vmax)
+    texture = extract_haralick_table(quantized, masks, min_pairs=min_pairs)
     df = morph.merge(intensity, on="label", how="left").merge(texture, on="label", how="left")
     df["roi_id"] = roi_id
     df["nuclear_label_id"] = df["label"]

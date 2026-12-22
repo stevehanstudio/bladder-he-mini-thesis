@@ -488,3 +488,162 @@ class HECompareViewer:
         display(widgets.VBox([widgets.HBox([sync, left_layer, right_layer]), widgets.HBox([left_bounds, right_bounds])]))
         plt.show()
         return self
+
+
+def feature_colored_rgba(masks: np.ndarray, features: pd.DataFrame, column: str, opacity: float = 0.55) -> np.ndarray:
+    """Color each nuclear mask by a feature using a label lookup table."""
+    rgba = np.zeros(masks.shape + (4,), dtype=np.float32)
+    if features is None or column not in features.columns or masks.max() == 0:
+        return rgba
+    values = np.full(int(masks.max()) + 1, np.nan)
+    labels = features["label"].to_numpy(dtype=int)
+    values[labels] = features[column].to_numpy(dtype=float)
+    finite = values[np.isfinite(values)]
+    if finite.size == 0:
+        return rgba
+    lo, hi = np.percentile(finite, [2, 98])
+    scaled = np.clip((values - lo) / (hi - lo + 1e-8), 0, 1)
+    cmap = plt_colormap()
+    valid = masks > 0
+    colors = cmap(scaled[masks[valid]])
+    rgba[valid] = colors
+    rgba[valid, 3] = opacity
+    missing = valid & ~np.isfinite(values[masks])
+    rgba[missing] = (0.6, 0.6, 0.6, opacity)
+    return rgba
+
+
+def plt_colormap():
+    import matplotlib.pyplot as plt
+
+    return plt.get_cmap("viridis")
+
+
+class MultiROIViewer:
+    """ROI-selectable viewer with feature coloring and direct label navigation."""
+
+    def __init__(self, rois: dict, mpp: float = 0.263012):
+        self.rois = rois
+        self.mpp = mpp
+        self.current = next(iter(rois))
+        self.viewer = None
+
+    def _make_viewer(self, roi_id: str) -> HEViewer:
+        item = self.rois[roi_id]
+        return HEViewer(
+            image=item["image"],
+            masks=item.get("masks"),
+            features=item.get("features"),
+            mpp=self.mpp,
+            roi_id=roi_id,
+            origin_xy=item.get("origin_xy", (0, 0)),
+            layers=item.get("layers"),
+        )
+
+    def show(self):
+        import ipywidgets as widgets
+        from IPython.display import display
+
+        roi_dd = widgets.Dropdown(options=list(self.rois), value=self.current, description="ROI")
+        feature_dd = widgets.Dropdown(options=["none"], value="none", description="Color by")
+        label_box = widgets.IntText(value=1, description="Go to label")
+        go = widgets.Button(description="Center label")
+        out = widgets.Output()
+
+        def refresh(_=None):
+            self.current = roi_dd.value
+            self.viewer = self._make_viewer(self.current)
+            feats = self.rois[self.current].get("features")
+            options = ["none"]
+            if feats is not None:
+                options += [c for c in feats.columns if feats[c].dtype.kind in "fc"]
+            feature_dd.options = options
+            with out:
+                out.clear_output(wait=True)
+                self.viewer.show()
+                if feature_dd.value != "none" and self.viewer.masks is not None:
+                    self.viewer.ax.imshow(
+                        feature_colored_rgba(self.viewer.masks, feats, feature_dd.value, self.viewer.opacity),
+                        interpolation="nearest",
+                        zorder=2,
+                    )
+                    self.viewer.fig.canvas.draw_idle()
+
+        def go_label(_=None):
+            if self.viewer is None or self.viewer.masks is None:
+                return
+            label = int(label_box.value)
+            ys, xs = np.where(self.viewer.masks == label)
+            if ys.size == 0:
+                return
+            cy, cx = float(ys.mean()), float(xs.mean())
+            self.viewer.selected_label = label
+            self.viewer.ax.set_xlim(cx - 80, cx + 80)
+            self.viewer.ax.set_ylim(cy + 80, cy - 80)
+            self.viewer._select_nucleus(cx, cy)
+
+        roi_dd.observe(refresh, names="value")
+        feature_dd.observe(refresh, names="value")
+        go.on_click(go_label)
+        display(widgets.VBox([widgets.HBox([roi_dd, feature_dd, label_box, go]), out]))
+        refresh()
+        return self
+
+
+class LinkedUMAPViewer:
+    """Linked UMAP and H&E exploration keyed by object_id."""
+
+    def __init__(self, table: pd.DataFrame, rois: dict, experiment: str = "C"):
+        self.table = table.copy()
+        self.rois = rois
+        self.experiment = experiment
+
+    def show(self):
+        import matplotlib.pyplot as plt
+        import ipywidgets as widgets
+        from IPython.display import display
+
+        enable_widget_backend()
+        fig, axes = plt.subplots(1, 2, figsize=(11, 5))
+        umap_ax, he_ax = axes
+        roi_dd = widgets.Dropdown(options=sorted(self.table.roi_id.unique()), description="ROI")
+        cluster_dd = widgets.Dropdown(options=["all"] + [str(x) for x in sorted(self.table[f"leiden_{self.experiment}"].unique())], description="Cluster")
+        info = widgets.HTML(value="Click a UMAP point or use the cluster selector.")
+
+        def draw(_=None):
+            umap_ax.clear()
+            he_ax.clear()
+            roi = roi_dd.value
+            sub = self.table[self.table.roi_id == roi]
+            labels = sub[f"leiden_{self.experiment}"]
+            umap_ax.scatter(sub[f"umap1_{self.experiment}"], sub[f"umap2_{self.experiment}"], s=4, c=labels, cmap="tab20", alpha=0.6)
+            umap_ax.set_title(f"UMAP {self.experiment}")
+            he_ax.imshow(self.rois[roi]["image"])
+            selected = sub if cluster_dd.value == "all" else sub[labels.astype(str) == cluster_dd.value]
+            he_ax.scatter(selected.centroid_x, selected.centroid_y, s=4, c="yellow")
+            he_ax.set_title(f"{roi} selected n={len(selected)}")
+            he_ax.axis("off")
+            info.value = (
+                f"{roi}: {len(selected)} selected; "
+                f"median area {selected.area_um2.median():.2f} µm²; "
+                f"median H OD {selected.hematoxylin_od_mean.median():.3f}"
+            )
+            fig.canvas.draw_idle()
+
+        def on_click(event):
+            if event.inaxes != umap_ax or event.xdata is None:
+                return
+            roi = roi_dd.value
+            sub = self.table[self.table.roi_id == roi]
+            d = (sub[f"umap1_{self.experiment}"] - event.xdata) ** 2 + (sub[f"umap2_{self.experiment}"] - event.ydata) ** 2
+            row = sub.iloc[int(np.argmin(d.to_numpy()))]
+            info.value = f"{row.object_id} cluster {int(row[f'leiden_{self.experiment}'])} area {row.area_um2:.2f}"
+
+        roi_dd.observe(draw, names="value")
+        cluster_dd.observe(draw, names="value")
+        fig.canvas.mpl_connect("button_press_event", on_click)
+        display(widgets.VBox([widgets.HBox([roi_dd, cluster_dd]), info]))
+        draw()
+        plt.show()
+        return self
+

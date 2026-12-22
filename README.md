@@ -2,19 +2,21 @@
 
 This working title is provisional. Diagnosis, grade, and tissue-compartment identities have not been confirmed by a pathologist.
 
-The repository has two goals. The detailed notebooks are the local research and learning record. A later simplified Colab notebook will be prepared for workshop submission. That submission notebook and the final mini-thesis document have not been created in this iteration.
+The detailed notebooks are the local research record. A simplified Colab submission notebook and the final mini-thesis document have not been created yet.
 
-## Working configuration
+## Scientific question
 
-- Native 40x RGB H&E
-- 0.263012 µm/pixel from OpenSlide metadata
-- Cellpose-SAM, diameter 50
-- GPU inference in `cellpose_arm64`
-- Crofton perimeter
-- Minimum area 100 px² at 40x
-- Original ROI origins, 4096 x 4096 pixels
+Can two tissue regions with similar nuclear density and nuclear size still differ in morphological populations, texture, and spatial organization?
 
-Hematoxylin and eosin channels are used for visualization and feature extraction. Hematoxylin-only segmentation is not the primary method.
+## Workflow
+
+1. Resolution comparison
+2. Stain comparison
+3. Native 40x nuclear segmentation
+4. Feature extraction
+5. Unsupervised PCA / UMAP / Leiden clustering
+6. Random Forest classification, planned
+7. Spatial analysis, planned
 
 ## Completed notebooks
 
@@ -22,59 +24,47 @@ Hematoxylin and eosin channels are used for visualization and feature extraction
 - [02_stain_comparison.ipynb](notebooks/02_stain_comparison.ipynb)
 - [03_nuclear_segmentation.ipynb](notebooks/03_nuclear_segmentation.ipynb)
 - [04_feature_extraction.ipynb](notebooks/04_feature_extraction.ipynb)
+- [05_umap_leiden_clustering.ipynb](notebooks/05_umap_leiden_clustering.ipynb)
 
-## Planned notebooks
+## Current observations
 
-- `05_random_forest_classification.ipynb`
-- `06_umap_leiden_clustering.ipynb`
-- `07_spatial_analysis.ipynb`
+- ROI 1 and ROI 2 have similar density and median nuclear diameter near 4.19 µm.
+- Shared Haralick quantization reduced, but did not remove, the ROI contrast difference.
+- Leiden experiment C produced 7 morphological clusters. These are descriptive groups, not confirmed cell types.
+- Cluster proportions differ between ROIs even though aggregate size and density are similar.
 
-UMAP/Leiden planning notes are in [docs/umap_leiden_plan.md](docs/umap_leiden_plan.md).
+## Representative figures
 
-## Current findings
+H&E and segmentation:
 
-- Native 40x did not increase median nuclear diameter. Full-ROI medians remain near 4.19 µm.
-- Experiment C remains the working segmentation configuration because 40x contours and circularity are more plausible.
-- Hematoxylin-only segmentation produced many extra detections on red blood cells in a vessel lumen.
-- ROI 1 and ROI 2 have similar nuclear density and median size. Both fields come from one specimen.
+![ROI 1 boundaries](figures/03_nuclear_segmentation/full_resolution/ROI_1_cellpose_boundaries_40x.png)
+
+RGB versus hematoxylin vessel comparison:
+
+![RBC comparison](figures/02_stain_comparison/previews/rbc_lumen_segmentation_comparison.png)
+
+UMAP comparison:
+
+![UMAP ABC](figures/05_umap_leiden_clustering/previews/umap_ABC.png)
+
+Cluster map:
+
+![ROI 1 clusters](figures/05_umap_leiden_clustering/previews/ROI_1_leiden_C_centroids.png)
 
 ## Interactive viewer
 
 ```python
-from he_mini.viewer import HEViewer
-viewer = HEViewer(image=rgb, masks=masks, features=features, mpp=0.263012, roi_id="ROI_1")
-viewer.show()
+from he_mini.viewer import MultiROIViewer, LinkedUMAPViewer
 ```
 
-In a live notebook, set `SHOW_INTERACTIVE_VIEWER = True`. Use the mouse wheel to zoom around the pointer and drag to pan. GitHub readers should use the static figures.
-
-## GPU execution
-
-See [docs/gpu_environment.md](docs/gpu_environment.md).
-
-```bash
-conda activate cellpose_arm64
-python scripts/extract_and_segment_rois.py
-```
-
-Notebook review uses `comp_path_workshop`.
-
-## Important figures
-
-- `figures/02_stain_comparison/full_resolution/rbc_lumen_segmentation_comparison.png`
-- `figures/03_nuclear_segmentation/full_resolution/ROI_1_cellpose_boundaries_40x.png`
-- `figures/03_nuclear_segmentation/full_resolution/ROI_2_cellpose_boundaries_40x.png`
-- `figures/04_feature_extraction/full_resolution/feature_histograms.png`
-- `figures/04_feature_extraction/full_resolution/montage_area.png`
+Set `SHOW_INTERACTIVE_VIEWER = True` in a live Jupyter session. Use the mouse wheel to zoom and drag to pan. GitHub readers should use the static figures.
 
 ## Limitations
 
-No pathologist annotations are available. Manual validation candidates are listed in `results/validation/manual_validation_candidates.csv`. The source SVS, raw masks, and feature matrices remain local.
+No pathologist annotations are available. Manual review candidates are in `results/validation/`. The source SVS, masks, feature matrices, and AnnData objects remain local.
 
-## Local rerun requirements
+## Local requirements
 
-- local slide path in `roi_metadata.json` or `config/local_config.json`
-- native 40x ROI PNGs
-- cached segmentation masks
 - `comp_path_workshop` for notebooks
 - `cellpose_arm64` for GPU segmentation
+- local slide path and cached 40x ROIs
