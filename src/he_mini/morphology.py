@@ -65,6 +65,9 @@ def extract_morphology(masks: np.ndarray, mpp: float, primary_perimeter: str = "
             "perimeter_crofton",
             "eccentricity",
             "solidity",
+            "extent",
+            "convex_area",
+            "orientation",
             "major_axis_length",
             "minor_axis_length",
             "centroid",
@@ -72,8 +75,9 @@ def extract_morphology(masks: np.ndarray, mpp: float, primary_perimeter: str = "
         ),
     )
     df = pd.DataFrame(table)
-    extra = object_perimeters(masks)
-    df = df.merge(extra, on="label", how="left")
+    df["perimeter_regionprops_px"] = df["perimeter"]
+    df["perimeter_crofton_px"] = df["perimeter_crofton"]
+    df["perimeter_contour_px"] = np.nan
     height, width = masks.shape
     df["touches_boundary"] = (
         (df["bbox-0"] == 0)

@@ -1,64 +1,80 @@
-# Bladder H&E mini-thesis
+# Computational Analysis of Nuclear Morphology and Spatial Heterogeneity in H&E-Stained Bladder Tissue
 
-This repository develops the OmicsLogic Computational Pathology Workshop mini-thesis using local H&E images from the BladderDIVE research project. The workshop methods remain the baseline: Cellpose segmentation, morphology and Haralick features, Random Forest classification, and spatial analysis. The current work improves segmentation review, measurement validity, documentation, and visualization.
+This working title is provisional. Diagnosis, grade, and tissue-compartment identities have not been confirmed by a pathologist.
 
-The source SVS, original ROI exports, masks, and thesis document stay local. Selected notebook figures may be shared for review.
+The repository has two goals. The detailed notebooks are the local research and learning record. A later simplified Colab notebook will be prepared for workshop submission. That submission notebook and the final mini-thesis document have not been created in this iteration.
+
+## Working configuration
+
+- Native 40x RGB H&E
+- 0.263012 µm/pixel from OpenSlide metadata
+- Cellpose-SAM, diameter 50
+- GPU inference in `cellpose_arm64`
+- Crofton perimeter
+- Minimum area 100 px² at 40x
+- Original ROI origins, 4096 x 4096 pixels
+
+Hematoxylin and eosin channels are used for visualization and feature extraction. Hematoxylin-only segmentation is not the primary method.
+
+## Completed notebooks
+
+- [01_resolution_comparison.ipynb](notebooks/01_resolution_comparison.ipynb)
+- [02_stain_comparison.ipynb](notebooks/02_stain_comparison.ipynb)
+- [03_nuclear_segmentation.ipynb](notebooks/03_nuclear_segmentation.ipynb)
+- [04_feature_extraction.ipynb](notebooks/04_feature_extraction.ipynb)
+
+## Planned notebooks
+
+- `05_random_forest_classification.ipynb`
+- `06_umap_leiden_clustering.ipynb`
+- `07_spatial_analysis.ipynb`
+
+UMAP/Leiden planning notes are in [docs/umap_leiden_plan.md](docs/umap_leiden_plan.md).
 
 ## Current findings
 
-- Native 40x did not increase median nuclear diameter. Historical CPU comparisons remain near 4.2-4.3 µm.
-- Experiment C, native 40x with diameter 50, is the provisional working configuration. Diameter is an inference rescaling parameter, not a measured nuclear size.
-- Default `regionprops` circularity above 1 at 20x is a perimeter-measurement artifact. Crofton perimeter is the current primary estimator.
-- Hematoxylin input increased detections, including many objects on red blood cells in a vessel lumen. RGB remains the provisional segmentation input.
-- A compatible GPU environment already exists: `cellpose_arm64`. See `docs/gpu_environment.md`.
+- Native 40x did not increase median nuclear diameter. Full-ROI medians remain near 4.19 µm.
+- Experiment C remains the working segmentation configuration because 40x contours and circularity are more plausible.
+- Hematoxylin-only segmentation produced many extra detections on red blood cells in a vessel lumen.
+- ROI 1 and ROI 2 have similar nuclear density and median size. Both fields come from one specimen.
 
-These findings are provisional. No pathologist annotations are available yet.
+## Interactive viewer
 
-## Notebooks
-
-Completed for review:
-
-- `notebooks/01_resolution_comparison.ipynb`
-- `notebooks/02_stain_comparison.ipynb`
-
-Planned after segmentation review:
-
-- `notebooks/03_nuclear_segmentation.ipynb`
-- `notebooks/04_feature_extraction.ipynb`
-- `notebooks/05_random_forest_classification.ipynb`
-- `notebooks/06_spatial_analysis.ipynb`
-- `notebooks/07_umap_leiden_clustering.ipynb` optional; see `docs/umap_leiden_plan.md`
-
-## Local files required to rerun
-
-- `roi_metadata.json` or `config/local_config.json`
-- local SVS path
-- cached crops in `experiments/resolution_compare/crops/`
-- historical masks in `experiments/resolution_compare/outputs/`
-- stain masks in `experiments/stain_compare/masks/`
-
-Copy `config/local_config.example.json` to `config/local_config.json` if needed. Do not commit private paths.
-
-## Run
-
-Notebook review and CPU analysis:
-
-```bash
-conda activate comp_path_workshop
-jupyter lab
+```python
+from he_mini.viewer import HEViewer
+viewer = HEViewer(image=rgb, masks=masks, features=features, mpp=0.263012, roi_id="ROI_1")
+viewer.show()
 ```
 
-GPU segmentation:
+In a live notebook, set `SHOW_INTERACTIVE_VIEWER = True`. Use the mouse wheel to zoom around the pointer and drag to pan. GitHub readers should use the static figures.
+
+## GPU execution
+
+See [docs/gpu_environment.md](docs/gpu_environment.md).
 
 ```bash
 conda activate cellpose_arm64
-python scripts/run_stain_segmentation.py
+python scripts/extract_and_segment_rois.py
 ```
 
-Open the notebooks with the `comp_path_workshop` kernel. Set `SHOW_INTERACTIVE_VIEWER = True` in a live Jupyter session to use the interactive viewer.
+Notebook review uses `comp_path_workshop`.
 
-Manual validation instructions are in `docs/manual_validation.md`.
+## Important figures
 
-## Baseline
+- `figures/02_stain_comparison/full_resolution/rbc_lumen_segmentation_comparison.png`
+- `figures/03_nuclear_segmentation/full_resolution/ROI_1_cellpose_boundaries_40x.png`
+- `figures/03_nuclear_segmentation/full_resolution/ROI_2_cellpose_boundaries_40x.png`
+- `figures/04_feature_extraction/full_resolution/feature_histograms.png`
+- `figures/04_feature_extraction/full_resolution/montage_area.png`
 
-The original pipeline and thesis draft are preserved locally in `baseline/`, `run_mini_thesis.py`, and `Mini-thesis_Bladder_HE_PH001.docx`. The final thesis document will not be regenerated until the analytical methodology is reviewed.
+## Limitations
+
+No pathologist annotations are available. Manual validation candidates are listed in `results/validation/manual_validation_candidates.csv`. The source SVS, raw masks, and feature matrices remain local.
+
+## Local rerun requirements
+
+- local slide path in `roi_metadata.json` or `config/local_config.json`
+- native 40x ROI PNGs
+- cached segmentation masks
+- `comp_path_workshop` for notebooks
+- `cellpose_arm64` for GPU segmentation

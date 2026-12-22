@@ -44,7 +44,7 @@ Desktop.ini
 
 # Lab images, derived results, and local thesis files
 rois/
-figures/
+figures/*.png
 preview/
 results/
 reference_theses/
