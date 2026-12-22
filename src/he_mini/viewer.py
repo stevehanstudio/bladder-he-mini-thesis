@@ -133,9 +133,12 @@ class HEViewer:
         self._drag = None
         self._boundary_cache = None
         self._mask_cache = None
+        self._overlay_dirty = True
+        self.interaction_active = False
         self.fig = None
         self.ax = None
         self.info = None
+        self.status = None
 
     def _base_image(self) -> np.ndarray:
         return self.layers[self.base_name]
@@ -206,13 +209,16 @@ class HEViewer:
         for artist in list(self.ax.images)[1:]:
             artist.remove()
         if self.masks is not None and self.show_masks:
-            self._mask_cache = filled_mask_rgba(self.masks, opacity=self.opacity)
+            if self._overlay_dirty or self._mask_cache is None:
+                self._mask_cache = filled_mask_rgba(self.masks, opacity=self.opacity)
             self.ax.imshow(self._mask_cache, interpolation="nearest", zorder=2)
         if self.masks is not None and self.show_boundaries:
-            self._boundary_cache = boundary_rgba(
-                self.masks, color=self.boundary_color, thickness=self.boundary_thickness
-            )
+            if self._overlay_dirty or self._boundary_cache is None:
+                self._boundary_cache = boundary_rgba(
+                    self.masks, color=self.boundary_color, thickness=self.boundary_thickness
+                )
             self.ax.imshow(self._boundary_cache, interpolation="nearest", zorder=3)
+        self._overlay_dirty = False
         if self.manual_masks is not None and self.show_manual:
             self.ax.imshow(
                 boundary_rgba(self.manual_masks, color=(0.0, 1.0, 0.0), thickness=1),
@@ -237,6 +243,9 @@ class HEViewer:
         self.fig.canvas.draw_idle()
 
     def _on_scroll(self, event) -> None:
+        shift_held = bool(getattr(event, "key", None) == "shift")
+        if not self.interaction_active and not shift_held:
+            return
         if event.inaxes != self.ax or event.xdata is None:
             return
         scale = 0.8 if event.button == "up" else 1.25
@@ -326,7 +335,7 @@ class HEViewer:
         import ipywidgets as widgets
 
         enable_widget_backend()
-        self.fig, self.ax = plt.subplots(figsize=(7.5, 7.5))
+        self.fig, self.ax = plt.subplots(figsize=(11.5, 8.0))
         self.ax.imshow(self._base_image(), interpolation="nearest", zorder=1)
         self.ax.set_aspect("equal")
         self.reset_view()
@@ -341,7 +350,11 @@ class HEViewer:
         thickness = widgets.IntSlider(value=1, min=1, max=4, description="Thickness")
         reset = widgets.Button(description="Reset / fit")
         native = widgets.Button(description="1:1 pixels")
-        self.info = widgets.HTML(value="Click a nucleus to inspect measurements.")
+        zoom_in = widgets.Button(description="Zoom in")
+        zoom_out = widgets.Button(description="Zoom out")
+        activate = widgets.ToggleButton(value=False, description="Activate viewer")
+        self.info = widgets.HTML(value="Click Activate viewer, then use the wheel to zoom. Escape or deactivate restores notebook scrolling. Shift+wheel also zooms.")
+        self.status = activate
 
         def on_layer(change):
             xlim, ylim = self.ax.get_xlim(), self.ax.get_ylim()
@@ -358,25 +371,52 @@ class HEViewer:
             self.show_manual = manual.value
             self.opacity = opacity.value
             self.boundary_thickness = thickness.value
+            self._overlay_dirty = True
+            self._boundary_cache = None
+            self._mask_cache = None
             xlim, ylim = self.ax.get_xlim(), self.ax.get_ylim()
             self._redraw_overlays()
             self.ax.set_xlim(xlim)
             self.ax.set_ylim(ylim)
+
+        def set_active(change=None):
+            self.interaction_active = bool(activate.value)
+            activate.description = "Viewer active" if self.interaction_active else "Activate viewer"
+
+        def zoom(factor):
+            if self.ax is None:
+                return
+            x0, x1 = self.ax.get_xlim()
+            y0, y1 = self.ax.get_ylim()
+            cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+            self.ax.set_xlim(cx - 0.5 * (x1 - x0) * factor, cx + 0.5 * (x1 - x0) * factor)
+            self.ax.set_ylim(cy - 0.5 * (y1 - y0) * factor, cy + 0.5 * (y1 - y0) * factor)
+            self._refresh_status()
+            self.fig.canvas.draw_idle()
+
+        def on_key(event):
+            if event.key == "escape":
+                activate.value = False
+                set_active()
 
         layer.observe(on_layer, names="value")
         for widget in (boundaries, filled, centroids, manual, opacity, thickness):
             widget.observe(on_toggle, names="value")
         reset.on_click(lambda _: self.reset_view())
         native.on_click(lambda _: self.native_pixel_view())
+        zoom_in.on_click(lambda _: zoom(0.8))
+        zoom_out.on_click(lambda _: zoom(1.25))
+        activate.observe(set_active, names="value")
 
         self.fig.canvas.mpl_connect("scroll_event", self._on_scroll)
         self.fig.canvas.mpl_connect("button_press_event", self._on_press)
         self.fig.canvas.mpl_connect("motion_notify_event", self._on_motion)
         self.fig.canvas.mpl_connect("button_release_event", self._on_release)
+        self.fig.canvas.mpl_connect("key_press_event", on_key)
 
         controls = widgets.VBox(
             [
-                widgets.HBox([layer, reset, native]),
+                widgets.HBox([layer, activate, reset, native, zoom_in, zoom_out]),
                 widgets.HBox([boundaries, filled, centroids, manual]),
                 widgets.HBox([opacity, thickness]),
                 self.info,
