@@ -1,0 +1,28 @@
+{
+  "contrast": {
+    "feature": "contrast",
+    "n_eligible_strata": 16,
+    "n_represented": 21613,
+    "pct_represented": 100.0,
+    "crude_ROI_1_median": 10.68191234827264,
+    "crude_ROI_2_median": 8.829938945711092,
+    "crude_rel_diff_pct": 20.97379623967949,
+    "weighted_ROI_1": 10.474968704062453,
+    "weighted_ROI_2": 8.56826588532974,
+    "weighted_rel_diff_pct": 22.25307715995715,
+    "weighting": "pooled proportion of nuclei in each eligible area-by-hematoxylin stratum"
+  },
+  "entropy": {
+    "feature": "entropy",
+    "n_eligible_strata": 16,
+    "n_represented": 21613,
+    "pct_represented": 100.0,
+    "crude_ROI_1_median": 6.886717242293537,
+    "crude_ROI_2_median": 6.697488175708326,
+    "crude_rel_diff_pct": 2.8253736568216987,
+    "weighted_ROI_1": 6.852451390973891,
+    "weighted_ROI_2": 6.6455112189899275,
+    "weighted_rel_diff_pct": 3.1139842393557333,
+    "weighting": "pooled proportion of nuclei in each eligible area-by-hematoxylin stratum"
+  }
+}

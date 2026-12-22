@@ -10,18 +10,24 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from he_mini.coordinate_validation import (
+    select_validation_nuclei,
+    validate_background_and_bounds,
+    validate_layer_mapping,
+)
 from he_mini.napari_viewer import (
     build_viewer,
     cluster_layer_name,
-    launch,
     load_roi_bundle,
     nuclear_boundary_image,
+    select_label_from_world,
     tissue_outline_image,
 )
+from he_mini.coordinates import data_yx_to_world
 from he_mini.nuclei import cluster_binary_image, cluster_label_image, lookup_nucleus
 
 
-def check_viewer(roi_id: str, experiment: str) -> None:
+def check_viewer(roi_id: str, experiment: str) -> dict:
     """Build layers without claiming interactive GUI verification."""
     bundle = load_roi_bundle(roi_id)
     masks = bundle["masks"]
@@ -30,14 +36,11 @@ def check_viewer(roi_id: str, experiment: str) -> None:
     sample = clustered.iloc[len(clustered) // 2]
     y = int(round(sample.centroid_y))
     x = int(round(sample.centroid_x))
-    assert masks[y, x] == int(sample.label)
     mapped = lookup_nucleus(clustered, roi_id, int(sample.label))
     assert mapped is not None
     assert int(mapped[f"leiden_{experiment}"]) == int(sample[f"leiden_{experiment}"])
-    assert cluster_img[y, x] == int(sample[f"leiden_{experiment}"]) + 1
     cluster_id = int(sample[f"leiden_{experiment}"])
     cluster_mask = cluster_binary_image(masks, clustered, experiment, cluster_id)
-    assert cluster_mask[y, x] == 1
     tissue = bundle["tissue"]
     assert tissue.dtype == bool and tissue.any() and (~tissue).any()
     boundaries = nuclear_boundary_image(masks)
@@ -50,6 +53,8 @@ def check_viewer(roi_id: str, experiment: str) -> None:
         f"sample {sample.object_id} cluster {cluster_id}, "
         f"tissue_frac {float(tissue.mean()):.3f}, boundary_px {int(boundaries.sum())}"
     )
+
+    mapping = {"n_tested": 0, "n_failures": 0, "failures": []}
     try:
         viewer = build_viewer(roi_id, experiment=experiment, show=False)
         names = [layer.name for layer in viewer.layers]
@@ -58,11 +63,14 @@ def check_viewer(roi_id: str, experiment: str) -> None:
         assert "Tissue outline" in names
         assert "Nuclear boundaries" in names
         assert "Nuclear boundaries (black)" in names
+        assert "Instance masks" in names
+        assert "Selected nucleus outline" in names
         assert cluster_layer_name(cluster_id) in names
         tissue_layer = viewer.layers["Tissue mask"]
         boundary_layer = viewer.layers["Nuclear boundaries"]
         black_boundary_layer = viewer.layers["Nuclear boundaries (black)"]
         cluster_layer = viewer.layers[cluster_layer_name(cluster_id)]
+        mask_layer = viewer.layers["Instance masks"]
         assert tissue_layer.data.max() == 1
         assert boundary_layer.data.max() == 1
         assert black_boundary_layer.data.max() == 1
@@ -70,10 +78,49 @@ def check_viewer(roi_id: str, experiment: str) -> None:
         for layer in (tissue_layer, boundary_layer, black_boundary_layer, cluster_layer):
             mode = getattr(layer._color_mode, "value", layer._color_mode)
             assert str(mode).lower() == "direct", f"{layer.name} color_mode={layer._color_mode}"
-        assert names[-1] == "Selected nucleus"
+
+        nuclei = select_validation_nuclei(masks, clustered, tissue)
+        mapping = validate_layer_mapping(
+            mask_layer,
+            masks,
+            bundle["features"],
+            clustered,
+            roi_id,
+            experiment=experiment,
+            nuclei=nuclei,
+            tissue=tissue,
+        )
+        bounds = validate_background_and_bounds(mask_layer, masks)
+        mapping["n_failures"] += bounds["n_failures"]
+        mapping["failures"].extend(bounds["failures"])
+
+        # Exercise the same world-to-label path used by the click callback.
+        from he_mini.coordinate_validation import interior_pixel
+
+        gui_failures = 0
+        for row in nuclei.itertuples(index=False):
+            pixel = interior_pixel(masks, int(row.label))
+            world = data_yx_to_world(mask_layer, pixel[0], pixel[1])
+            observed = select_label_from_world(viewer, world)
+            if observed != int(row.label):
+                gui_failures += 1
+                mapping["failures"].append(
+                    {"object_id": row.object_id, "reason": "gui_selection_mismatch", "observed": observed}
+                )
+        mapping["n_failures"] += gui_failures
+        print(
+            f"{roi_id} coordinate mapping: tested {mapping['n_tested']} nuclei, "
+            f"failures {mapping['n_failures']}"
+        )
+        if mapping["n_failures"]:
+            print(mapping["failures"])
         viewer.close()
     except Exception as exc:
-        print("GUI construction skipped or failed:", type(exc).__name__, exc)
+        print("GUI construction failed:", type(exc).__name__, exc)
+        mapping["n_failures"] = max(int(mapping.get("n_failures", 0)), 1)
+        mapping["gui_error"] = f"{type(exc).__name__}: {exc}"
+        raise
+    return mapping
 
 
 def main() -> None:
@@ -85,8 +132,16 @@ def main() -> None:
     args = parser.parse_args()
     if args.check:
         rois = ["ROI_1", "ROI_2"] if args.both else [args.roi]
+        total_tested = 0
+        total_failures = 0
         for roi in rois:
-            check_viewer(roi, args.experiment)
+            result = check_viewer(roi, args.experiment)
+            total_tested += int(result.get("n_tested", 0))
+            total_failures += int(result.get("n_failures", 0))
+        print(f"TOTAL nuclei tested: {total_tested}")
+        print(f"TOTAL mapping failures: {total_failures}")
+        if total_failures:
+            raise SystemExit(1)
         return
     launch(roi_id=args.roi, experiment=args.experiment, both=args.both)
 

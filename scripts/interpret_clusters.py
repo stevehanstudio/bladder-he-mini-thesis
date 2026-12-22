@@ -22,7 +22,8 @@ from sklearn.metrics import adjusted_rand_score
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from he_mini.clustering import FEATURE_SETS, leiden_from_embedding
+from he_mini.clustering import FEATURE_SETS
+from he_mini.display_names import display_name, grouped_features, ordered_grouped_features
 from he_mini.interpretation import (
     INTERPRETATION_FEATURES,
     available_features,
@@ -67,63 +68,139 @@ def save_fig(fig, folder: str, stem: str, preview: bool = True) -> None:
     plt.close(fig)
 
 
-def draw_heatmap(matrix: pd.DataFrame, title: str, cluster_sizes: dict[int, int], clustered: bool = False):
+def _cluster_tick_labels(cluster_ids, cluster_sizes: dict[int, int], total: int) -> list[str]:
+    labels = []
+    for cluster in cluster_ids:
+        n = int(cluster_sizes.get(int(cluster), 0))
+        pct = 100.0 * n / total if total else 0.0
+        labels.append(f"{int(cluster)}\nn={n}\n{pct:.1f}%")
+    return labels
+
+
+def draw_heatmap(
+    matrix: pd.DataFrame,
+    title: str,
+    cluster_sizes: dict[int, int],
+    clustered: bool = False,
+    annotate: bool = False,
+):
     data = matrix.copy()
+    data = data[ordered_grouped_features(list(data.columns))]
     order = list(data.index)
     if clustered and len(order) > 2:
         order = list(data.index[leaves_list(linkage(data.to_numpy(), method="average", metric="euclidean"))])
         data = data.loc[order]
-    fig, ax = plt.subplots(figsize=(1.1 * len(data.columns) + 3.5, 0.38 * len(data) + 2.2))
-    im = ax.imshow(data.to_numpy().T, aspect="auto", cmap="coolwarm", vmin=-HEATMAP_LIMIT, vmax=HEATMAP_LIMIT)
-    ax.set_xticks(range(len(data.index)))
-    ax.set_xticklabels(
-        [f"{int(c)}\nn={cluster_sizes.get(int(c), 0)}" for c in data.index],
-        fontsize=8,
+    n_features = len(data.columns)
+    n_clusters = len(data.index)
+    fig_w = max(10.0, 1.15 * n_clusters + 4.8)
+    fig_h = max(10.0, 0.42 * n_features + 2.8)
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    values = data.to_numpy().T
+    im = ax.imshow(values, aspect="auto", cmap="coolwarm", vmin=-HEATMAP_LIMIT, vmax=HEATMAP_LIMIT)
+    total = int(sum(cluster_sizes.values()))
+    ax.set_xticks(range(n_clusters))
+    ax.set_xticklabels(_cluster_tick_labels(data.index, cluster_sizes, total), fontsize=11)
+    ylabels = []
+    group_breaks = []
+    cursor = 0
+    for group, names in grouped_features(list(data.columns)):
+        ylabels.extend(
+            [
+                display_name(name)
+                + (
+                    " [" + ",".join(exp for exp, feats in FEATURE_SETS.items() if name in feats) + "]"
+                    if any(name in feats for feats in FEATURE_SETS.values())
+                    else " [interp.]"
+                )
+                for name in names
+            ]
+        )
+        cursor += len(names)
+        group_breaks.append((cursor - 0.5, group))
+    ax.set_yticks(range(n_features))
+    ax.set_yticklabels(ylabels, fontsize=11)
+    ax.set_xlabel("Leiden cluster", fontsize=13)
+    ax.set_title(title, fontsize=15, pad=12)
+    ax.tick_params(axis="both", labelsize=11)
+    start = 0
+    for end, group in group_breaks:
+        if start > 0:
+            ax.axhline(start - 0.5, color="black", lw=1.1)
+        ax.annotate(
+            group,
+            xy=(1.02, 1.0 - ((start + end - 0.5) / 2.0 + 0.5) / n_features),
+            xycoords="axes fraction",
+            va="center",
+            ha="left",
+            fontsize=10,
+            rotation=90,
+            annotation_clip=False,
+        )
+        start = int(end + 0.5)
+    if annotate:
+        for i in range(n_features):
+            for j in range(n_clusters):
+                value = values[i, j]
+                ax.text(j, i, f"{value:.2f}", ha="center", va="center", fontsize=8, color="black")
+    cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.08)
+    cbar.set_label(
+        f"Median standardized value (0 = pooled mean; clipped at ±{HEATMAP_LIMIT})",
+        fontsize=11,
     )
-    ax.set_yticks(range(len(data.columns)))
-    labels = []
-    for feature in data.columns:
-        used = []
-        for exp, feats in FEATURE_SETS.items():
-            if feature in feats:
-                used.append(exp)
-        suffix = f" [{','.join(used)}]" if used else " [interp.]"
-        labels.append(feature + suffix)
-    ax.set_yticklabels(labels, fontsize=8)
-    ax.set_xlabel("Leiden cluster")
-    ax.set_title(title)
-    cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-    cbar.set_label(f"Median standardized value (clipped at ±{HEATMAP_LIMIT})")
+    cbar.ax.tick_params(labelsize=10)
     fig.tight_layout()
     return fig
 
 
-def draw_dotplot(medians: pd.DataFrame, prevalence: pd.DataFrame, title: str, size_label: str):
-    features = list(medians.columns)
+def draw_dotplot(medians: pd.DataFrame, prevalence: pd.DataFrame, title: str, size_label: str, cluster_sizes: dict[int, int] | None = None):
+    features = ordered_grouped_features(list(medians.columns))
     clusters = list(medians.index)
-    fig, ax = plt.subplots(figsize=(0.55 * len(features) + 3.2, 0.48 * len(clusters) + 2.4))
+    fig, ax = plt.subplots(figsize=(max(11.0, 0.62 * len(features) + 4.0), max(5.5, 0.62 * len(clusters) + 2.8)))
     xs, ys, ss, cs = [], [], [], []
+    size_scale = 8.0
     for i, cluster in enumerate(clusters):
         for j, feature in enumerate(features):
             xs.append(j)
             ys.append(i)
             pct = float(prevalence.loc[cluster, feature])
-            ss.append(max(pct, 0.0) * 8.0)
+            ss.append(max(pct, 0.0) * size_scale)
             cs.append(float(medians.loc[cluster, feature]))
-    sc = ax.scatter(xs, ys, s=ss, c=cs, cmap="coolwarm", vmin=-HEATMAP_LIMIT, vmax=HEATMAP_LIMIT, edgecolors="k", linewidths=0.3)
+    sc = ax.scatter(
+        xs,
+        ys,
+        s=ss,
+        c=cs,
+        cmap="coolwarm",
+        vmin=-HEATMAP_LIMIT,
+        vmax=HEATMAP_LIMIT,
+        edgecolors="k",
+        linewidths=0.3,
+    )
     ax.set_xticks(range(len(features)))
-    ax.set_xticklabels(features, rotation=75, ha="right", fontsize=8)
+    ax.set_xticklabels([display_name(name) for name in features], rotation=55, ha="right", fontsize=10)
     ax.set_yticks(range(len(clusters)))
-    ax.set_yticklabels([str(int(c)) for c in clusters])
-    ax.set_ylabel("Leiden cluster")
-    ax.set_title(title)
+    yticklabels = []
+    for cluster in clusters:
+        n = None if cluster_sizes is None else cluster_sizes.get(int(cluster))
+        yticklabels.append(f"{int(cluster)}" if n is None else f"{int(cluster)} (n={n})")
+    ax.set_yticklabels(yticklabels, fontsize=11)
+    for tick, cluster in zip(ax.get_yticklabels(), clusters):
+        tick.set_color(cluster_rgb(int(cluster)))
+    ax.set_ylabel("Leiden cluster", fontsize=12)
+    ax.set_title(title, fontsize=14)
     ax.set_xlim(-0.6, len(features) - 0.4)
-    ax.set_ylim(-0.6, len(clusters) - 0.4)
+    ax.set_ylim(-0.6, len(clusters) + 0.55)
+    start = 0
+    for group, names in grouped_features(features):
+        start += len(names)
+        if start < len(features):
+            ax.axvline(start - 0.5, color="0.4", lw=1.0, ls="--")
+        ax.text(start - len(names) / 2.0 - 0.5, len(clusters) + 0.15, group, ha="center", va="bottom", fontsize=9)
     cbar = fig.colorbar(sc, ax=ax, fraction=0.046, pad=0.04)
-    cbar.set_label("Median standardized feature value")
-    for pct, label in [(10, "10%"), (25, "25%"), (50, "50%")]:
-        ax.scatter([], [], s=pct * 8.0, c="white", edgecolors="k", label=label)
-    ax.legend(title=size_label, loc="upper left", bbox_to_anchor=(1.18, 1.0), frameon=False)
+    cbar.set_label("Median standardized feature value", fontsize=11)
+    for pct, label in [(10, "10%"), (25, "25% reference"), (50, "50%")]:
+        ax.scatter([], [], s=pct * size_scale, c="white", edgecolors="k", label=label)
+    ax.legend(title=size_label, loc="upper left", bbox_to_anchor=(1.18, 1.0), frameon=False, fontsize=9)
     fig.tight_layout()
     return fig
 
@@ -195,9 +272,11 @@ def main() -> None:
         raw = cluster_median_table(clustered[features], labels)
         raw.to_csv(FIG / "tables" / f"experiment_{experiment}_raw_medians.csv")
         pooled.to_csv(FIG / "tables" / f"experiment_{experiment}_standardized_medians.csv")
-        fig = draw_heatmap(pooled, f"Experiment {experiment} pooled cluster heatmap", sizes, clustered=False)
+        fig = draw_heatmap(pooled, f"Experiment {experiment} pooled cluster heatmap", sizes, clustered=False, annotate=False)
         save_fig(fig, "heatmaps", f"experiment_{experiment}_pooled_heatmap")
-        fig = draw_heatmap(pooled, f"Experiment {experiment} clustered heatmap", sizes, clustered=True)
+        fig = draw_heatmap(pooled, f"Experiment {experiment} pooled cluster heatmap, annotated", sizes, clustered=False, annotate=True)
+        save_fig(fig, "heatmaps", f"experiment_{experiment}_pooled_heatmap_annotated")
+        fig = draw_heatmap(pooled, f"Experiment {experiment} clustered heatmap", sizes, clustered=True, annotate=False)
         save_fig(fig, "heatmaps", f"experiment_{experiment}_clustered_heatmap")
         for roi in ["ROI_1", "ROI_2"]:
             sub_scaled = scaled[clustered.roi_id == roi]
@@ -207,9 +286,21 @@ def main() -> None:
             save_fig(fig, "heatmaps", f"experiment_{experiment}_{roi}_heatmap")
         upper = upper_quartile_prevalence(clustered, features, labels)
         lower = lower_quartile_prevalence(clustered, features, labels)
-        fig = draw_dotplot(pooled, upper, f"Experiment {experiment} upper-quartile dot plot", "Percentage of nuclei above the pooled 75th percentile")
+        fig = draw_dotplot(
+            pooled,
+            upper,
+            f"Experiment {experiment} upper-quartile dot plot",
+            "Percentage of nuclei above the pooled 75th percentile",
+            cluster_sizes=sizes,
+        )
         save_fig(fig, "dotplots", f"experiment_{experiment}_upper_quartile_dotplot")
-        fig = draw_dotplot(pooled, lower, f"Experiment {experiment} lower-quartile dot plot", "Percentage of nuclei below the pooled 25th percentile")
+        fig = draw_dotplot(
+            pooled,
+            lower,
+            f"Experiment {experiment} lower-quartile dot plot",
+            "Percentage of nuclei below the pooled 25th percentile",
+            cluster_sizes=sizes,
+        )
         save_fig(fig, "dotplots", f"experiment_{experiment}_lower_quartile_dotplot")
         summary["experiments"][experiment] = {"n_clusters": int(labels.nunique())}
 
@@ -259,13 +350,13 @@ def main() -> None:
     pcs, pca, feat_c, n_pcs = pca_embedding_for_experiment(clustered, "C")
     loadings = pd.DataFrame(pca.components_[: min(5, pca.n_components_)].T, index=feat_c, columns=[f"PC{i+1}" for i in range(min(5, pca.n_components_))])
     loadings.to_csv(FIG / "tables" / "experiment_C_pca_loadings.csv")
-    fig, ax = plt.subplots(figsize=(6.5, 5.5))
+    fig, ax = plt.subplots(figsize=(8.5, 8.0))
     im = ax.imshow(loadings.to_numpy(), cmap="coolwarm", vmin=-0.6, vmax=0.6, aspect="auto")
     ax.set_yticks(range(len(loadings.index)))
-    ax.set_yticklabels(loadings.index, fontsize=8)
+    ax.set_yticklabels([display_name(name) for name in loadings.index], fontsize=10)
     ax.set_xticks(range(len(loadings.columns)))
-    ax.set_xticklabels(loadings.columns)
-    ax.set_title("Experiment C PCA loadings")
+    ax.set_xticklabels(loadings.columns, fontsize=11)
+    ax.set_title("Experiment C PCA loadings", fontsize=14)
     fig.colorbar(im, ax=ax, fraction=0.046)
     fig.tight_layout()
     save_fig(fig, "pca", "experiment_C_pca_loadings")
@@ -334,14 +425,22 @@ def main() -> None:
     corr_rows = []
     for xcol, ycol in pairs:
         rho, p = spearmanr(clustered[xcol], clustered[ycol])
-        corr_rows.append({"x": xcol, "y": ycol, "spearman_rho": float(rho), "p_value": float(p)})
+        corr_rows.append(
+            {
+                "x": xcol,
+                "y": ycol,
+                "spearman_rho": float(rho),
+                "p_value": float(p),
+                "p_value_display": "<1e-300" if p == 0.0 else f"{p:.3e}",
+            }
+        )
         fig, ax = plt.subplots(figsize=(5.2, 4.2))
         for roi, color in [("ROI_1", "#1f77b4"), ("ROI_2", "#d62728")]:
             sub = clustered[clustered.roi_id == roi]
             ax.scatter(sub[xcol], sub[ycol], s=4, alpha=0.25, color=color, label=roi)
-        ax.set_xlabel(xcol)
-        ax.set_ylabel(ycol)
-        ax.set_title(f"Spearman ρ = {rho:.3f}")
+        ax.set_xlabel(display_name(xcol), fontsize=11)
+        ax.set_ylabel(display_name(ycol), fontsize=11)
+        ax.set_title(f"Spearman ρ = {rho:.3f}", fontsize=13)
         ax.legend()
         fig.tight_layout()
         save_fig(fig, "texture_qc", f"{ycol}_vs_{xcol}")
@@ -350,13 +449,13 @@ def main() -> None:
     corr_features = available_features(clustered)
     corr = clustered[corr_features].corr(method="spearman")
     corr.to_csv(FIG / "tables" / "feature_correlation_spearman.csv")
-    fig, ax = plt.subplots(figsize=(8.5, 7.5))
+    fig, ax = plt.subplots(figsize=(10.5, 9.5))
     im = ax.imshow(corr.to_numpy(), cmap="coolwarm", vmin=-1, vmax=1)
     ax.set_xticks(range(len(corr.columns)))
-    ax.set_xticklabels(corr.columns, rotation=75, ha="right", fontsize=7)
+    ax.set_xticklabels([display_name(name) for name in corr.columns], rotation=55, ha="right", fontsize=9)
     ax.set_yticks(range(len(corr.index)))
-    ax.set_yticklabels(corr.index, fontsize=7)
-    ax.set_title("Spearman correlation of nuclear measurements")
+    ax.set_yticklabels([display_name(name) for name in corr.index], fontsize=9)
+    ax.set_title("Spearman correlation of nuclear measurements", fontsize=14)
     fig.colorbar(im, ax=ax, fraction=0.046)
     fig.tight_layout()
     save_fig(fig, "texture_qc", "feature_correlation_heatmap")
@@ -400,10 +499,14 @@ def main() -> None:
     excl = pd.DataFrame(excl_rows)
     excl.to_csv(FIG / "tables" / "texture_exclusion_sensitivity.csv", index=False)
 
-    # stability: 10 seeds, fixed neighborhood graph / PCA embedding
+    # stability: 10 seeds on one verified neighborhood graph
+    from he_mini.stability import run_fixed_graph_stability
+
     seeds = [42, 7, 99, 1, 2, 3, 11, 13, 17, 19]
-    pcs_c, _, _, _ = pca_embedding_for_experiment(clustered, "C")
-    label_runs = [leiden_from_embedding(pcs_c, n_neighbors=15, resolution=0.5, seed=seed) for seed in seeds]
+    stability_run = run_fixed_graph_stability(clustered, experiment="C", seeds=seeds)
+    label_runs = stability_run["labels"]
+    if not stability_run["graph_equal"]:
+        raise RuntimeError("Neighborhood graph checksum changed between rebuilds.")
     ari = np.eye(len(seeds))
     for i in range(len(seeds)):
         for j in range(i + 1, len(seeds)):
@@ -453,6 +556,10 @@ def main() -> None:
         "min_ari": float(np.min(off_diag)),
         "max_ari": float(np.max(off_diag)),
         "baseline_seed42_matches_saved": bool(np.array_equal(baseline, clustered.leiden_C.to_numpy())),
+        "graph_checksum": stability_run["graph_checksum"],
+        "graph_equal": stability_run["graph_equal"],
+        "n_edges": stability_run["n_edges"],
+        "fixed_graph": True,
     }
     summary["composition"] = composition.to_dict(orient="records")
     summary["texture_exclusions"] = excl.to_dict(orient="records")

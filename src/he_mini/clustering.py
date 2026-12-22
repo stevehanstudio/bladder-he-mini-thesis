@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 import pandas as pd
 from sklearn.decomposition import PCA
@@ -81,10 +83,13 @@ def run_pca(scaled: np.ndarray, n_components: int | None = None) -> PCA:
     return pca
 
 
-def leiden_from_embedding(embedding: np.ndarray, n_neighbors: int = 15, resolution: float = 0.5, seed: int = 42) -> np.ndarray:
-    import igraph as ig
-    import leidenalg
+def knn_edge_list(embedding: np.ndarray, n_neighbors: int = 15) -> list[tuple[int, int]]:
+    """Build an undirected Euclidean kNN edge list.
 
+    sklearn NearestNeighbors with the default algorithm is deterministic for a
+    fixed embedding. The returned edges are sorted so graph checksums are
+    reproducible.
+    """
     nn = NearestNeighbors(n_neighbors=n_neighbors, metric="euclidean")
     nn.fit(embedding)
     knn = nn.kneighbors(return_distance=False)
@@ -94,7 +99,30 @@ def leiden_from_embedding(embedding: np.ndarray, n_neighbors: int = 15, resoluti
             if i == j:
                 continue
             edges.add((min(i, int(j)), max(i, int(j))))
-    graph = ig.Graph(n=embedding.shape[0], edges=list(edges), directed=False)
+    return sorted(edges)
+
+
+def build_knn_graph(embedding: np.ndarray, n_neighbors: int = 15):
+    """Return an igraph Graph and the sorted undirected edge list."""
+    import igraph as ig
+
+    edges = knn_edge_list(embedding, n_neighbors=n_neighbors)
+    graph = ig.Graph(n=embedding.shape[0], edges=edges, directed=False)
+    return graph, edges
+
+
+def graph_checksum(edges: list[tuple[int, int]], n_nodes: int) -> str:
+    """SHA-256 checksum of node count and sorted undirected edges."""
+    payload = np.asarray(edges, dtype=np.int32).tobytes()
+    digest = hashlib.sha256()
+    digest.update(int(n_nodes).to_bytes(8, "little"))
+    digest.update(payload)
+    return digest.hexdigest()
+
+
+def leiden_from_graph(graph, resolution: float = 0.5, seed: int = 42) -> np.ndarray:
+    import leidenalg
+
     part = leidenalg.find_partition(
         graph,
         leidenalg.RBConfigurationVertexPartition,
@@ -102,6 +130,11 @@ def leiden_from_embedding(embedding: np.ndarray, n_neighbors: int = 15, resoluti
         seed=seed,
     )
     return np.asarray(part.membership, dtype=int)
+
+
+def leiden_from_embedding(embedding: np.ndarray, n_neighbors: int = 15, resolution: float = 0.5, seed: int = 42) -> np.ndarray:
+    graph, _ = build_knn_graph(embedding, n_neighbors=n_neighbors)
+    return leiden_from_graph(graph, resolution=resolution, seed=seed)
 
 
 def umap_embedding(embedding: np.ndarray, n_neighbors: int = 15, seed: int = 42) -> np.ndarray:
@@ -112,12 +145,21 @@ def umap_embedding(embedding: np.ndarray, n_neighbors: int = 15, seed: int = 42)
 
 
 def cluster_stability(embedding: np.ndarray, seeds=(42, 7, 99), n_neighbors: int = 15, resolution: float = 0.5) -> dict:
-    labels = [leiden_from_embedding(embedding, n_neighbors=n_neighbors, resolution=resolution, seed=seed) for seed in seeds]
+    graph, edges = build_knn_graph(embedding, n_neighbors=n_neighbors)
+    checksum = graph_checksum(edges, embedding.shape[0])
+    labels = [leiden_from_graph(graph, resolution=resolution, seed=seed) for seed in seeds]
     aris = []
     for i in range(len(labels)):
         for j in range(i + 1, len(labels)):
             aris.append(adjusted_rand_score(labels[i], labels[j]))
-    return {"seeds": list(seeds), "mean_ari": float(np.mean(aris)) if aris else np.nan, "labels": labels}
+    return {
+        "seeds": list(seeds),
+        "mean_ari": float(np.mean(aris)) if aris else np.nan,
+        "labels": labels,
+        "graph_checksum": checksum,
+        "n_edges": len(edges),
+        "n_neighbors": n_neighbors,
+    }
 
 
 def compare_labelings(a: np.ndarray, b: np.ndarray) -> dict:

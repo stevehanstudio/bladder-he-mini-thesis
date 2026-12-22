@@ -1,0 +1,10 @@
+{
+  "ROI_1": {
+    "annotation_available": false,
+    "note": "No reviewed tissue-fold mask is available. Dark regions were not auto-classified as folds."
+  },
+  "ROI_2": {
+    "annotation_available": false,
+    "note": "No reviewed tissue-fold mask is available. Dark regions were not auto-classified as folds."
+  }
+}

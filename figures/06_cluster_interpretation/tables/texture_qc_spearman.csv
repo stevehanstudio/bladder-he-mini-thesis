@@ -1,7 +1,7 @@
-x,y,spearman_rho,p_value
-area_um2,haralick_contrast,-0.21479703146637816,5.424977171763564e-224
-hematoxylin_od_mean,haralick_contrast,0.5680757047380975,0.0
-area_um2,haralick_entropy,0.2234502957586658,1.0545109095472865e-242
-haralick_total_pairs,haralick_entropy,0.22618025082189663,8.931085588717331e-249
-haralick_total_pairs,haralick_contrast,-0.2112857656472032,1.2478779695003913e-216
-area_um2,hematoxylin_od_mean,-0.39311285608218394,0.0
+x,y,spearman_rho,p_value,p_value_display
+area_um2,haralick_contrast,-0.21479703146637816,5.424977171763564e-224,5.425e-224
+hematoxylin_od_mean,haralick_contrast,0.5680757047380975,0.0,<1e-300
+area_um2,haralick_entropy,0.2234502957586658,1.0545109095472865e-242,1.055e-242
+haralick_total_pairs,haralick_entropy,0.22618025082189663,8.931085588717331e-249,8.931e-249
+haralick_total_pairs,haralick_contrast,-0.2112857656472032,1.2478779695003913e-216,1.248e-216
+area_um2,hematoxylin_od_mean,-0.39311285608218394,0.0,<1e-300

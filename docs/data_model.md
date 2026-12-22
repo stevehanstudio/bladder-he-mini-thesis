@@ -24,6 +24,7 @@ Generated visualization outputs live under `figures/`. Historical 20x workshop r
 - `object_id` is `{roi_id}_{label}`, for example `ROI_1_42`. This is unique across the pooled table.
 - Feature-table rows are keyed by `object_id`. Do not join nuclei by DataFrame row order.
 - `centroid_y` / `centroid_x` are ROI pixel coordinates. `centroid-0` equals `centroid_y` and `centroid-1` equals `centroid_x`.
+- Array indexing uses `(row, column) = (y, x)`. Napari mouse events use world coordinates, which equal micrometers when the layer scale is `0.263012` and translation is zero.
 - `centroid_x_um` / `centroid_y_um` are those pixel coordinates multiplied by `0.263012`.
 - `slide_x` / `slide_y` are whole-slide level-0 coordinates.
 - `leiden_A`, `leiden_B`, and `leiden_C` are independent partitions. Cluster 0 in experiment A is not cluster 0 in experiment C.

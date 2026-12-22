@@ -1,8 +1,8 @@
 # UMAP and Leiden clustering
 
-Notebook `05_umap_leiden_clustering.ipynb` is now the unsupervised analysis notebook.
+Notebook `05_umap_leiden_clustering.ipynb` is the unsupervised analysis notebook. Cluster interpretation is in notebook 06. Stability and validation are in notebook 07.
 
-Random Forest classification is planned as notebook 06. Spatial analysis is planned as notebook 07.
+Random Forest classification is planned only after reviewed labels or another independent reference exist. Spatial analysis is planned after that review.
 
 Three feature combinations were evaluated:
 
