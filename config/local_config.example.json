@@ -1,0 +1,6 @@
+{
+  "slide_path": "/path/to/local/slide.svs",
+  "native_mpp_um": 0.263012,
+  "export_mpp_um": 0.526024,
+  "notes": "Copy to config/local_config.json and set the local slide path. Do not commit private paths."
+}

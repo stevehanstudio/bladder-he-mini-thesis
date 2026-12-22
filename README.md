@@ -1,30 +1,64 @@
-# Bladder H&E mini-thesis (local)
+# Bladder H&E mini-thesis
 
-This folder holds the mini-thesis analysis for the OmicsLogic **Applied Computational Pathology** workshop. The analysis uses slide `PH 001 C13_085117.svs` from ongoing research in the Peng He Lab CellDIVE bladder project at UCSF.
+This repository develops the OmicsLogic Computational Pathology Workshop mini-thesis using local H&E images from the BladderDIVE research project. The workshop methods remain the baseline: Cellpose segmentation, morphology and Haralick features, Random Forest classification, and spatial analysis. The current work improves segmentation review, measurement validity, documentation, and visualization.
 
-The source SVS, ROI PNGs, figures, masks, and thesis document stay local. The resolution-comparison notebook may be uploaded to GitHub.
+The source SVS, original ROI exports, masks, and thesis document stay local. Selected notebook figures may be shared for review.
 
-## Files
+## Current findings
 
-- `rois/ROI_1.png` training field, 20x
-- `rois/ROI_2.png` unseen test field, 20x
-- `run_mini_thesis.py` Cellpose, features, random forest, spatial scores
-- `results/summary.json` measured counts
-- `figures/` thesis figures
-- `Mini-thesis_Bladder_HE_PH001.docx` draft thesis
-- `reference_theses/` peer submissions used only as local formatting benchmarks
-- `baseline/` preserved copy of the current pipeline, ROIs, results, figures, and thesis
-- `experiments/compare_resolution.py` 20x versus 40x Cellpose comparison; outputs stay local
-- `notebooks/01_resolution_comparison.ipynb` documented review of the resolution comparison
+- Native 40x did not increase median nuclear diameter. Historical CPU comparisons remain near 4.2-4.3 µm.
+- Experiment C, native 40x with diameter 50, is the provisional working configuration. Diameter is an inference rescaling parameter, not a measured nuclear size.
+- Default `regionprops` circularity above 1 at 20x is a perimeter-measurement artifact. Crofton perimeter is the current primary estimator.
+- Hematoxylin input increased detections, including many objects on red blood cells in a vessel lumen. RGB remains the provisional segmentation input.
+- A compatible GPU environment already exists: `cellpose_arm64`. See `docs/gpu_environment.md`.
 
-The executed notebook embeds H&E crops, plots, and measurements from the resolution comparison.
+These findings are provisional. No pathologist annotations are available yet.
 
-## Rerun
+## Notebooks
 
-From this folder, with the workshop Python environment active:
+Completed for review:
+
+- `notebooks/01_resolution_comparison.ipynb`
+- `notebooks/02_stain_comparison.ipynb`
+
+Planned after segmentation review:
+
+- `notebooks/03_nuclear_segmentation.ipynb`
+- `notebooks/04_feature_extraction.ipynb`
+- `notebooks/05_random_forest_classification.ipynb`
+- `notebooks/06_spatial_analysis.ipynb`
+- `notebooks/07_umap_leiden_clustering.ipynb` optional; see `docs/umap_leiden_plan.md`
+
+## Local files required to rerun
+
+- `roi_metadata.json` or `config/local_config.json`
+- local SVS path
+- cached crops in `experiments/resolution_compare/crops/`
+- historical masks in `experiments/resolution_compare/outputs/`
+- stain masks in `experiments/stain_compare/masks/`
+
+Copy `config/local_config.example.json` to `config/local_config.json` if needed. Do not commit private paths.
+
+## Run
+
+Notebook review and CPU analysis:
 
 ```bash
 conda activate comp_path_workshop
-python run_mini_thesis.py
-python write_thesis.py
+jupyter lab
 ```
+
+GPU segmentation:
+
+```bash
+conda activate cellpose_arm64
+python scripts/run_stain_segmentation.py
+```
+
+Open the notebooks with the `comp_path_workshop` kernel. Set `SHOW_INTERACTIVE_VIEWER = True` in a live Jupyter session to use the interactive viewer.
+
+Manual validation instructions are in `docs/manual_validation.md`.
+
+## Baseline
+
+The original pipeline and thesis draft are preserved locally in `baseline/`, `run_mini_thesis.py`, and `Mini-thesis_Bladder_HE_PH001.docx`. The final thesis document will not be regenerated until the analytical methodology is reviewed.

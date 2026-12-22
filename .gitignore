@@ -53,6 +53,9 @@ experiments/**/outputs/
 experiments/**/crop_grid/
 experiments/**/crops/
 experiments/**/notebook_cache/
+experiments/stain_compare/
+experiments/resolution_compare/01_resolution_comparison_v1.ipynb
+config/local_config.json
 models/
 roi_metadata.json
 instructions.txt
