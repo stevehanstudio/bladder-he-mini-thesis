@@ -15,6 +15,9 @@ These H&E images are not to be shared. Do not upload the SVS, ROI PNGs, figures,
 - `reference_theses/` peer submissions used only as local formatting benchmarks
 - `baseline/` preserved copy of the current pipeline, ROIs, results, figures, and thesis
 - `experiments/compare_resolution.py` 20x versus 40x Cellpose comparison; outputs stay local
+- `notebooks/01_resolution_comparison.ipynb` documented review of the resolution comparison
+
+The executed notebook embeds confidential H&E images and results. Keep it local. Clear outputs before any public share.
 
 ## Rerun
 
