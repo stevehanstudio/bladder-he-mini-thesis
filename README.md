@@ -13,6 +13,8 @@ These H&E images are not to be shared. Do not upload the SVS, ROI PNGs, figures,
 - `figures/` thesis figures
 - `Mini-thesis_Bladder_HE_PH001.docx` draft thesis
 - `reference_theses/` peer submissions used only as local formatting benchmarks
+- `baseline/` preserved copy of the current pipeline, ROIs, results, figures, and thesis
+- `experiments/compare_resolution.py` 20x versus 40x Cellpose comparison; outputs stay local
 
 ## Rerun
 
