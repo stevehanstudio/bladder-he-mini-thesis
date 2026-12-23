@@ -60,4 +60,12 @@ def cellpose_inputs(rgb: np.ndarray) -> dict[str, np.ndarray]:
             ],
             axis=-1,
         ),
+        "cellpose_hematoxylin_zeros": np.stack(
+            [
+                to_uint8(h01),
+                np.zeros(rgb.shape[:2], dtype=np.uint8),
+                np.zeros(rgb.shape[:2], dtype=np.uint8),
+            ],
+            axis=-1,
+        ),
     }

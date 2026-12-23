@@ -23,212 +23,244 @@ CELLS = [
     md("""
 # 12. Nuclear versus whole-cell segmentation
 
-This notebook asks what the current H&E masks actually cover. It does not change the baseline segmentation, feature tables, PCA, UMAP, Leiden labels, or stability results.
+This notebook asks why a separated hematoxylin-and-eosin input produced larger Cellpose-SAM masks, and what tissue information those extra pixels contain. It does not change the baseline RGB segmentation, feature tables, PCA, UMAP, Leiden labels, or stability results.
 
 ## Table of contents
 
-1. [Scientific question and motivation](#12.1-scientific-question-and-motivation)
-2. [Nuclear versus whole-cell segmentation](#12.2-nuclear-versus-whole-cell-segmentation)
-3. [Audit of our existing pipeline](#12.3-audit-of-our-existing-pipeline)
-4. [Selection of representative tissue regions](#12.4-selection-of-representative-tissue-regions)
-5. [Segmentation experiments](#12.5-segmentation-experiments)
-6. [Visual comparison of segmentation boundaries](#12.6-visual-comparison-of-segmentation-boundaries)
-7. [Quantitative comparison of matched objects](#12.7-quantitative-comparison-of-matched-objects)
-8. [Comparison of nuclear and surrounding staining](#12.8-comparison-of-nuclear-and-surrounding-staining)
-9. [Implications for CellDIVE](#12.9-implications-for-celldive)
-10. [Conclusions and limitations](#12.10-conclusions-and-limitations)
+1. [Input representations](#12.1-input-representations)
+2. [Four segmentation experiments](#12.2-four-segmentation-experiments)
+3. [Diameter comparison](#12.3-diameter-comparison)
+4. [Mask containment](#12.4-mask-containment)
+5. [Shared and additional pixels](#12.5-shared-and-additional-pixels)
+6. [Representative examples](#12.6-representative-examples)
+7. [Blood-rich field](#12.7-blood-rich-field)
+8. [Conclusions](#12.8-conclusions)
 """),
     md("""
-## 12.1 Scientific question and motivation
+## 12.1 Input representations
 
-The original H&E analysis was motivated in part by a later comparison with CellDIVE. DAPI mainly marks nuclei. H&E also contains eosin, which stains cytoplasm and extracellular tissue.
+**Question.** What image does Cellpose actually receive?
 
-The working question is:
+An H&E image is stored as **RGB** channels: red, green, and blue intensities. Those channels do not correspond one-to-one with stains. Hematoxylin and eosin both affect all three RGB values.
 
-**Does incorporating eosin staining information into Cellpose-SAM segmentation change the detected object boundaries and resulting morphology measurements in bladder H&E tissue?**
+**Optical density** is a logarithmic transform of transmitted intensity. **Color deconvolution** uses the Ruifrok-Johnston stain vectors to estimate hematoxylin optical density, eosin optical density, and a residual component. This changes the representation of information already present in the RGB image. It does not create new biological information.
 
-A second, related question is whether the current masks look more like nuclei, partial nuclei, or whole cells. Median equivalent diameter near 4.2 µm is the reason this needs to be checked directly.
-"""),
-    md("""
-## 12.2 Nuclear versus whole-cell segmentation
+In Experiments B, C, and D, the separated channels are placed into one multichannel array and segmented together. They are not segmented independently and merged afterward.
 
-A **nuclear mask** covers the stained nucleus. A **whole-cell mask** would also cover cytoplasm out to the cell membrane. **Cytoplasmic area** is whole-cell area minus nuclear area. The **nuclear-to-cytoplasmic ratio** and the **nuclear-to-cell area fraction** can be calculated only after both boundaries are known.
+![Input channels](../figures/12_nuclear_vs_whole_cell/previews/input_channel_comparison.png)
 
-DAPI-only segmentation generally cannot establish cytoplasmic boundaries. Hematoxylin-only segmentation is also primarily nuclear, because hematoxylin marks nucleic acids more strongly than cytoplasm. RGB H&E gives the model more tissue information, including eosin. That extra information still does not guarantee a reliable cell membrane. Expanding a nuclear mask is only an approximation.
+Look at the RGB image first, then the three gray RGB channels, then the hematoxylin, eosin, and residual maps. Nuclei are dark in RGB and bright in hematoxylin optical density. Pink tissue is brighter in the eosin map.
 
-![Synthetic cell and overlap](../figures/12_nuclear_vs_whole_cell/previews/iou_and_synthetic_cell.png)
+**Observed.** Hematoxylin and eosin maps are computed from the same RGB field. The residual map is the leftover component after those two stains are estimated.
 
-The left panel shows why two masks can have similar areas and still cover different pixels. Intersection over union, or IoU, is intersection divided by union. Dice is twice the intersection divided by the sum of the two areas. The right panel shows a nucleus, cytoplasm, a whole-cell outline, and an artificially expanded nuclear outline. Expansion is not a measured cell boundary.
+**Conclude.** RGB, hematoxylin, and eosin are different views of the same tissue, not independent measurements.
 
-**Takeaway.** A nuclear-to-cytoplasmic ratio should not be reported from this dataset until nuclear and whole-cell boundaries have both been established.
-"""),
-    md("""
-## 12.3 Audit of our existing pipeline
-
-The reference pipeline supplies the native RGB H&E array to Cellpose-SAM. Hematoxylin is **not** extracted before segmentation. There is no grayscale conversion and no intensity inversion in the reference run. Color deconvolution is used later for feature extraction.
-
-| Item | Verified value |
-|---|---|
-| Cellpose version | 4.0.8 in the GPU segmentation environment |
-| Model | `CellposeModel` default `cpsam` |
-| Weights | local `cpsam` checkpoint |
-| Input | RGB `uint8`, shape 4096 x 4096 x 3, channel axis last |
-| Hematoxylin before segmentation | no |
-| Grayscale or inversion | no |
-| Normalization | `normalize=True` |
-| Diameter | 50 pixels |
-| Internal rescaling | Cellpose rescales from diameter when diameter is set |
-| Cell probability threshold | 0.0 |
-| Flow threshold | 0.4 |
-| Minimum object size | Cellpose `min_size=15`, then project filter area >= 100 px |
-| Postprocessing | tissue-centroid filter, small/large area filter; no erosion or dilation |
-| Pixel size | 0.263012 µm |
-| Measurements | taken from filtered masks, not from later-edited masks |
-
-Cellpose-SAM can segment objects from RGB histology images and from nuclear/cytoplasmic fluorescence pairs. A function name such as `segment_nuclei` would not prove nuclear segmentation. Here the evidence is the input image, the mask sizes, and the visual boundaries.
-
-Notebook 02 already compared RGB, hematoxylin, and grayscale on the same six 40x fields. Hematoxylin increased detections, including many objects in a vessel lumen. Median diameters stayed near 4.2 µm for all three inputs. RGB did **not** produce larger masks than hematoxylin.
-
-**Takeaway.** The current reference masks come from RGB H&E, but their size is still in the nuclear range reported earlier.
+**Uncertain.** Deconvolution is an estimate. Residual stain, section thickness, and overlapping colors can mix the channels.
 """),
     code("""
 from pathlib import Path
+import numpy as np
 import pandas as pd
-from IPython.display import display, Markdown
+from PIL import Image
+from IPython.display import display
 
 ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+import sys
+sys.path.insert(0, str(ROOT / "src"))
+from he_mini.stains import cellpose_inputs
+
 FIG = ROOT / "figures/12_nuclear_vs_whole_cell"
-display(pd.read_csv(FIG / "tables/experiment_summary.csv").round(3))
+rgb = np.array(Image.open(ROOT / "experiments/resolution_compare/crops/r1_epithelial_vessel_40x.png").convert("RGB"))
+inputs = cellpose_inputs(rgb)
+for name in ["rgb", "cellpose_hematoxylin", "cellpose_hematoxylin_eosin", "cellpose_hematoxylin_zeros"]:
+    arr = inputs[name]
+    print(name, arr.shape, arr.dtype, "channel_axis=-1", "min/max", int(arr.min()), int(arr.max()))
+print("B, C, and D share the same hematoxylin channel:",
+      np.array_equal(inputs["cellpose_hematoxylin"][..., 0], inputs["cellpose_hematoxylin_eosin"][..., 0]),
+      np.array_equal(inputs["cellpose_hematoxylin"][..., 0], inputs["cellpose_hematoxylin_zeros"][..., 0]))
 """),
     md("""
-## 12.4 Selection of representative tissue regions
+The repository builds these arrays as follows:
 
-The six fields are the same native 40x crops used in notebooks 01 and 02. They include dense small dark nuclei, larger round or oval nuclei, elongated stromal-like nuclei, isolated nuclei with surrounding eosin, crowded tissue, and a vessel with red blood cells. The fold field is kept as a possible artifact example. These are visual descriptions, not confirmed cell identities.
+- **A:** original RGB `uint8`, shape `(1024, 1024, 3)`.
+- **B:** hematoxylin optical density, percentile-scaled from 1 to 99, converted to `uint8`, then repeated as `[H, H, H]`.
+- **C:** `[H, E, 0]`, using the same hematoxylin array as B and a separately scaled eosin array.
+- **D:** `[H, 0, 0]`, using that same hematoxylin array.
 
-All experiments use the same pixel arrays and the same 0.263012 µm calibration.
+Cellpose then converts the array to three channels, rescales it because diameter is 50, and normalizes each channel separately to the 1st and 99th percentiles. A constant zero channel stays zero and does not produce NaN or infinite values. After that preprocessing, the hematoxylin channel reaching the model is identical for B, C, and D.
 
-![Field overview](../figures/12_nuclear_vs_whole_cell/previews/field_overview.png)
-
-**Takeaway.** The comparison is limited to these six fields. The full ROIs were not resegmented.
+**Takeaway.** C versus D isolates the effect of adding eosin. B versus D isolates the effect of repeating hematoxylin.
 """),
     md("""
-## 12.5 Segmentation experiments
+## 12.2 Four segmentation experiments
 
-Three input representations were compared. Diameter, normalization, flow threshold, cell-probability threshold, and minimum size were kept the same.
+**Question.** How do the four inputs change object counts and sizes?
 
-- **Experiment A.** Existing RGB H&E masks from the earlier stain comparison.
-- **Experiment B.** Existing hematoxylin-only masks. Hematoxylin optical density was percentile-scaled, converted to 8-bit, and stacked as a bright three-channel image.
-- **Experiment C.** New exploratory input: scaled hematoxylin in channel 0, scaled eosin in channel 1, and zeros in channel 2. Cellpose-SAM uses the first three channels and is trained to be channel-order invariant. This is **not** a validated whole-cell method. Deconvolved H&E channels are not the same as fluorescence nuclear and cytoplasmic stains.
+All four experiments used the same six native 40x fields, Cellpose-SAM `cpsam` weights, diameter 50, `channel_axis=-1`, `normalize=True`, flow threshold 0.4, cell-probability threshold 0.0, `min_size=15`, and the same tissue and area filters. Experiments A, B, and C reused existing masks. Experiment D was cached separately.
 
-**Takeaway.** Experiment C tests whether separated eosin information changes the masks. It does not prove that those masks are cell boundaries.
-"""),
-    md("""
-## 12.6 Visual comparison of segmentation boundaries
-
-Look at whether the outline follows the visible nuclear edge, spills into pink tissue, merges neighbors, or misses a nucleus. Cyan is Experiment A, yellow is Experiment B, and magenta is Experiment C.
-
-![Epithelial and vessel field](../figures/12_nuclear_vs_whole_cell/previews/r1_epithelial_vessel_six_panel.png)
-
-![Epithelial boundaries](../figures/12_nuclear_vs_whole_cell/previews/r1_epithelial_vessel_boundary_overlay.png)
-
-![Vessel and red blood cells](../figures/12_nuclear_vs_whole_cell/previews/r1_sparse_rbc_six_panel.png)
-
-![Stromal field](../figures/12_nuclear_vs_whole_cell/previews/r2_stroma_sparse_boundary_overlay.png)
-
-![Dense lymphocyte-like field](../figures/12_nuclear_vs_whole_cell/previews/r1_dense_lymph_six_panel.png)
-
-![Fold field](../figures/12_nuclear_vs_whole_cell/previews/r2_dense_fold_six_panel.png)
-
-![Mixed nuclei](../figures/12_nuclear_vs_whole_cell/previews/r2_mixed_nuclei_six_panel.png)
-
-The gallery below contains automatically selected candidates. They are not confirmed errors.
-
-![Candidate gallery](../figures/12_nuclear_vs_whole_cell/previews/candidate_gallery.png)
-
-In the nearly identical example, cyan and yellow outlines sit on almost the same nuclear edge. In the RGB-extends example, look for cyan pixels outside the yellow outline. In the hematoxylin-extends example, look for yellow pixels outside cyan. The vessel field is useful for checking whether a method outlines red blood cells.
-
-**Takeaway.** Visual review is required before treating any larger mask as a whole cell.
-"""),
-    md("""
-## 12.7 Quantitative comparison of matched objects
-
-The summary table uses the same tissue-area denominator within each field. Matching uses pixel IoU and one-to-one Hungarian assignment. Splits, merges, and unmatched objects are retained in the event files.
-
-![Diameter distributions](../figures/12_nuclear_vs_whole_cell/previews/diameter_distributions.png)
-
-![Area boxplots](../figures/12_nuclear_vs_whole_cell/previews/area_boxplots.png)
-
-![Paired areas](../figures/12_nuclear_vs_whole_cell/previews/paired_area_A_vs_B.png)
+The table below labels the aggregation method. Pooled medians use every object. Field-level values are medians of the six field medians.
 """),
     code("""
-display(pd.read_csv(FIG / "tables/experiment_summary_by_field.csv").round(3))
-matches = pd.read_csv(FIG / "tables/matched_objects.csv")
-display(matches.groupby("pair")[["iou", "dice", "area_difference_um2", "area_ratio_a_over_b", "diameter_difference_um", "centroid_displacement_um", "frac_a_outside_b", "frac_b_outside_a"]].median().round(3))
-display(pd.read_csv(FIG / "tables/iou_threshold_sensitivity.csv").groupby(["pair", "min_iou"])[["n_matches", "n_unmatched_left", "n_unmatched_right", "n_splits", "n_merges"]].median().round(1))
+summary = pd.read_csv(FIG / "tables/four_experiment_summary.csv")
+display(summary.round(3))
+display(pd.read_csv(FIG / "tables/four_experiment_summary_by_field.csv").round(3))
+display(pd.read_csv(FIG / "tables/four_experiment_summary_excluding_rbc_field.csv").round(3))
 """),
     md("""
-On these six fields, Experiment A median diameter is 4.27 µm and Experiment B is 4.18 µm. RGB masks are therefore **not** larger than hematoxylin-only masks. Experiment C median diameter is 5.62 µm. That increase shows that the separated-channel input changes the masks. It does not establish whole-cell size.
+Pooled median diameters were A 4.05 µm, B 4.08 µm, C 5.55 µm, and D 4.24 µm. The corresponding medians of field-level median diameters were 4.27, 4.18, 5.62, and 4.26 µm. Total object counts were 4495, 5211, 6182, and 5367.
 
-Matched A versus B objects have median IoU 0.91. Only 38% of those RGB masks are larger than the paired hematoxylin mask. Matched A versus C objects have median IoU 0.56, and 98% of Experiment C masks are larger than the paired RGB mask.
+**A versus B.** RGB and repeated hematoxylin produced similar sizes. Hematoxylin detected more objects.
 
-**Takeaway.** Adding native RGB color did not enlarge the reference masks relative to hematoxylin. Supplying separated hematoxylin and eosin did enlarge them.
+**B versus D.** Repeating hematoxylin across three channels changed the result only modestly. D was slightly larger than B.
+
+**C versus D.** Adding eosin as a separate channel produced substantially larger masks. This is the main difference.
+
+**A versus C.** Separated H&E produced larger masks than the RGB baseline.
+
+These statements describe the measured masks. Larger masks are not automatically better masks.
 """),
     md("""
-## 12.8 Comparison of nuclear and surrounding staining
+## 12.3 Diameter comparison
 
-For matched A and B objects, pixels were divided into shared, RGB-only, and hematoxylin-only regions. Hematoxylin and eosin optical density were measured with the same Ruifrok-Johnston deconvolution used elsewhere.
+**Question.** Are the size differences limited to one field?
 
-![Shared and unique pixels](../figures/12_nuclear_vs_whole_cell/previews/r1_dense_lymph_shared_unique.png)
+![Diameter distributions](../figures/12_nuclear_vs_whole_cell/previews/four_experiment_diameter_distributions.png)
+
+![Field diameters](../figures/12_nuclear_vs_whole_cell/previews/field_diameter_comparison.png)
+
+Look at whether the C curve is shifted relative to A, B, and D, and whether that shift appears in every field.
+
+**Observed.** A, B, and D overlap near 4 µm. C is shifted toward larger diameters in every field. Excluding the blood-rich field did not remove the C size increase.
+
+**Conclude.** The larger C masks are not explained by hematoxylin channel duplication alone.
+
+**Uncertain.** Diameter is a size summary. It does not show which pixels were added.
+"""),
+    md("""
+## 12.4 Mask containment
+
+**Question.** Are the original RGB masks contained inside the larger C masks?
+
+Matching uses a sparse overlap table and one-to-one Hungarian assignment on IoU. Pairs below the IoU threshold are excluded during assignment. Splits, merges, and unmatched objects remain in the event files. Equivalent radial expansion is `(diameter C - diameter A) / 2`. It is a geometric summary, not evidence of uniform expansion.
+
+A high IoU threshold can hide containment when C is much larger than A. At IoU 0.50, only about 45% of A objects remained matched to C. Containment candidates with at least 50% of A inside C were therefore also recorded, and ambiguous relationships were labeled separately.
 """),
     code("""
-display(pd.read_csv(FIG / "tables/matched_region_stain_summary.csv").round(4))
+display(pd.read_csv(FIG / "tables/containment_summary.csv").round(3))
+display(pd.read_csv(FIG / "tables/four_experiment_iou_sensitivity.csv").groupby(["pair", "min_iou"])[["n_matches", "pct_left_retained", "n_splits", "n_merges"]].median().round(2))
+contain = pd.read_csv(FIG / "tables/containment_candidates.csv")
+display(contain[contain.pair == "A_vs_C"].relationship.value_counts())
 """),
     md("""
-Shared pixels have higher median hematoxylin OD than either unique region. RGB-only pixels have slightly higher median eosin OD than shared pixels, but the absolute eosin values are small and the unique regions contain few pixels. Eosin-rich pixels can be cytoplasm, stroma, red blood cells, or other tissue. They are not automatically cytoplasm belonging to the target nucleus.
+Among A-C matches at IoU 0.50, the median fraction of A contained in C was 1.00. 95% of those A masks had at least 90% of their area inside C, and 91% had at least 95% inside. Median additional area was 10.6 µm², and median equivalent radial expansion was 0.68 µm. D versus C showed the same pattern.
 
-**Takeaway.** RGB and hematoxylin masks usually cover the same nuclear pixels. The small unique rims do not demonstrate whole-cell capture.
+**Observed.** Where a one-to-one match was accepted, A usually sat inside a larger C mask.
+
+**Conclude.** Experiment C generally expanded around the RGB nuclear profile rather than replacing it with an unrelated object.
+
+**Uncertain.** IoU 0.50 kept fewer than half of A objects. Containment among unmatched or merged objects needs separate review. About 15% of matched C masks also overlapped another A nucleus.
 """),
     md("""
-## 12.9 Implications for CellDIVE
+## 12.5 Shared and additional pixels
 
-The local CellDIVE project was inspected read-only. Pixel calibration recorded in that project is 0.325 µm. Local scripts include both a DAPI-only nuclear workflow and a two-channel Cellpose workflow that can use DAPI with a second marker such as VIM. Those runs are not interchangeable with DAPI-only nuclear masks.
+**Question.** What staining is present in the pixels that C adds?
 
-Private CellDIVE measurements are stored only in a local gitignored file. They are not shown here.
+For each matched pair, pixels were split into shared, left-only, and C-only regions. Stain values used the original deconvolution and were not renormalized inside each mask. Empty regions were recorded as missing, not as zero stain. The summary uses one paired difference per object, so large masks do not dominate.
 
-H&E and CellDIVE may come from adjacent sections. Direct nucleus-to-nucleus registration was not attempted. A future comparison should start with comparable tissue regions and population distributions, using physical units.
-
-Useful later channels could include DAPI for nuclei, PanCK or other epithelial markers, vimentin, and CD45RO. Lineage markers do not outline every cell. A membrane-associated marker can help only for the cells that express it.
-
-Checklist if a later comparison is repeated:
-
-- Confirm the exact CellDIVE mask used for quantification.
-- Confirm whether that mask is nuclear, expanded, or membrane-refined.
-- Convert both datasets to µm and µm².
-- Compare distributions in similar tissue regions.
-- Do not assume one-to-one nuclear correspondence.
-
-**Takeaway.** H&E RGB masks and CellDIVE DAPI masks can both be nuclear measurements, but they are not automatically comparable object-by-object.
+A 1.5 µm external ring around C was also measured for clean contained objects. Other masks, background, and image borders were excluded. The ring is a local reference, not biological ground truth.
+"""),
+    code("""
+display(pd.read_csv(FIG / "tables/region_stain_medians.csv").round(4))
+display(pd.read_csv(FIG / "tables/additional_pixel_stain_summary.csv").round(4))
+display(pd.read_csv(FIG / "tables/surrounding_ring_summary.csv").round(4))
+display(pd.read_csv(FIG / "tables/empty_region_counts.csv"))
 """),
     md("""
-## 12.10 Conclusions and limitations
+For A versus C, additional C pixels had lower median hematoxylin OD than the shared region in 99% of objects and higher median eosin OD in 96% of objects. The surrounding ring had still lower hematoxylin and higher eosin than the additional C pixels.
 
-Verified observations:
+**Observed.** Extra C pixels are less hematoxylin-rich than the shared nuclear region and more eosin-rich, but they are not identical to the immediate surrounding ring.
 
-- The reference pipeline sends native RGB H&E to Cellpose-SAM.
-- On the six comparison fields, RGB and hematoxylin masks are similar in size and usually overlap strongly.
-- RGB does not produce larger masks than hematoxylin alone.
-- Separated hematoxylin and eosin channels produce larger masks. This is an exploratory input, not a validated cell segmentation.
-- Unique RGB pixels are few and only slightly more eosin-rich than shared nuclear pixels.
+**Conclude.** C is sensitive to tissue outside the RGB nuclear mask. Those pixels may include cytoplasm, extracellular material, neighboring nuclei, or other structures.
 
-What cannot be concluded:
+**Uncertain.** Eosin-positive pixels are not automatically cytoplasm belonging to the target cell. 15% of matched C masks overlapped another A nucleus, so some expansion may include neighboring nuclear material.
+"""),
+    md("""
+## 12.6 Representative examples
 
-- The current masks have not been shown to be whole-cell boundaries.
-- A 4.2 µm median diameter is compatible with nuclear profiles, including partial or off-center sections. It is not by itself proof of partial segmentation.
-- No nuclear-to-cytoplasmic ratio is reported.
+**Question.** What do the enlarged C boundaries look like on the tissue?
 
-Limitations: six fields, one specimen, no pathologist outlines, and no CellDIVE registration.
+These galleries are automatically selected candidates, not confirmed biological findings. Each panel uses the same 32 µm field. Cyan is A, magenta is C.
 
-Recommended next step: visually review the candidate gallery and a few Experiment C overlays in napari before deciding whether any mask can support whole-cell measurements.
+Look at whether C surrounds the same nucleus, spills into pink tissue, or touches a neighbor.
+
+![Contained example](../figures/12_nuclear_vs_whole_cell/galleries/r2_mixed_nuclei_A606_C825.png)
+
+In this contained example, A sits inside a larger C outline. The extra pixels form a rim around the RGB mask.
+
+![High-eosin extra pixels](../figures/12_nuclear_vs_whole_cell/galleries/r2_stroma_sparse_A20_C26.png)
+
+Here the extra C pixels extend into paler tissue beside the nucleus. Inspect whether that rim follows a cell boundary or simply includes nearby stroma.
+
+![Possible neighbor inclusion](../figures/12_nuclear_vs_whole_cell/galleries/r2_dense_fold_A664_C831.png)
+
+This candidate was flagged because the C mask overlapped more than one A nucleus. Crowded fields need this check before any C mask is treated as one cell.
+
+The remaining gallery figures are in `figures/12_nuclear_vs_whole_cell/galleries/`.
+
+**Takeaway.** Visual review is required. Automatic categories are prompts for inspection.
+"""),
+    md("""
+## 12.7 Blood-rich field
+
+**Question.** Why do B, C, and D detect far more objects in `r1_sparse_rbc` than RGB?
+
+![Blood-rich field](../figures/12_nuclear_vs_whole_cell/previews/blood_rich_field_comparison.png)
+
+Look at the vessel lumen. RGB leaves most red cells unoutlined. B, C, and D outline many of them.
+"""),
+    code("""
+rbc = pd.read_csv(FIG / "tables/rbc_like_candidates.csv")
+display(rbc[rbc.field == "r1_sparse_rbc"].round(3))
+"""),
+    md("""
+In this field, A retained 83 objects and 0 red-cell-like candidates. B, C, and D retained 359, 414, and 367 objects, of which 75%, 74%, and 75% were computationally flagged as red-cell-like. These flags are color candidates, not confirmed red-cell detections.
+
+**Observed.** The extra detections appear when hematoxylin is supplied without the original RGB context, including Experiment D, which has no eosin channel.
+
+**Conclude.** The blood-rich false-positive problem is not caused by adding eosin. It is already present for hematoxylin-only inputs.
+
+**Uncertain.** The color rule can also flag some tissue objects. Counts, density, median area, clustering, and later classification would all be affected if these candidates entered the reference table.
+"""),
+    md("""
+## 12.8 Conclusions
+
+Direct measurements:
+
+1. Repeating hematoxylin across three channels changes segmentation only modestly. B and D remain near 4.1 to 4.2 µm pooled median diameter, and matched B-D IoU is 0.92.
+2. Adding eosin as a separate channel enlarges the masks. C versus D median diameter increases from 4.24 µm to 5.55 µm.
+3. Among IoU 0.50 A-C matches, RGB masks are generally contained in C. Median containment is 100%, and median extra area is 10.6 µm².
+4. Additional C pixels have lower hematoxylin and higher eosin than the shared nuclear region.
+5. Hematoxylin-containing inputs B, C, and D all over-detect in the blood-rich lumen. RGB does not.
+
+Visual observations:
+
+- C outlines often form a rim around the RGB nuclear profile.
+- Some C masks in crowded or folded tissue touch neighboring nuclei.
+- B, C, and D outline many objects in the vessel lumen.
+
+Plausible interpretations:
+
+- Separated eosin information makes Cellpose-SAM expand beyond the RGB nuclear boundary.
+- The extra pixels may include perinuclear tissue, but that is not proven cytoplasm.
+
+Unresolved questions:
+
+- Whether any C boundary corresponds to a true cell membrane.
+- Whether partial nuclear sectioning, rather than segmentation, explains the 4.2 µm RGB median.
+
+Experiment C is **not** a validated whole-cell segmentation method. The reference segmentation for this mini-thesis remains the original RGB Cellpose-SAM masks.
+
+For CellDIVE, DAPI-based nuclear masks and H&E RGB nuclear masks are closer in meaning than either is to Experiment C. Compare population distributions in physical units and similar tissue regions. Do not assume nucleus-to-nucleus correspondence, and do not treat larger H&E masks as whole-cell measurements.
 """),
 ]
 

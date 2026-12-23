@@ -1,0 +1,15 @@
+{
+  "field": "r1_dense_lymph",
+  "experiment": "D",
+  "input": "channel0=hematoxylin_od scaled, channel1=zeros, channel2=zeros",
+  "channel_axis": -1,
+  "diameter": 50,
+  "normalize": true,
+  "flow_threshold": 0.4,
+  "cellprob_threshold": 0.0,
+  "min_size": 15,
+  "n_detected": 1483,
+  "mask_fingerprint": "75c2304b99531eeb528b41f02e074b2331cbb4ab5c68fd78f974ba0e36d3464d",
+  "device": "cuda",
+  "created_utc": "2026-12-23T08:40:24.126195+00:00"
+}

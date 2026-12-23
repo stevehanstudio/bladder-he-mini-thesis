@@ -1,0 +1,15 @@
+{
+  "field": "r1_epithelial_vessel",
+  "experiment": "D",
+  "input": "channel0=hematoxylin_od scaled, channel1=zeros, channel2=zeros",
+  "channel_axis": -1,
+  "diameter": 50,
+  "normalize": true,
+  "flow_threshold": 0.4,
+  "cellprob_threshold": 0.0,
+  "min_size": 15,
+  "n_detected": 581,
+  "mask_fingerprint": "f326f3a0dba6838e08940f2922e6a8c1f7787eefacd19927f6558688deb9f040",
+  "device": "cuda",
+  "created_utc": "2026-12-23T08:40:24.991015+00:00"
+}

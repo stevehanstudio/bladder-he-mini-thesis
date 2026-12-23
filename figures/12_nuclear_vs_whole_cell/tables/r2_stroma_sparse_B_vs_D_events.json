@@ -1,0 +1,14 @@
+{
+  "unmatched_a": [
+    116
+  ],
+  "unmatched_b": [
+    87,
+    211,
+    219
+  ],
+  "n_splits": 1,
+  "n_merges": 0,
+  "n_ambiguous_a": 1,
+  "assignment_objective": "maximize IoU; pairs below min_iou are excluded before assignment"
+}

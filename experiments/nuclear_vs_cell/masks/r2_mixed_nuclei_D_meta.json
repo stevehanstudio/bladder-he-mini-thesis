@@ -1,0 +1,15 @@
+{
+  "field": "r2_mixed_nuclei",
+  "experiment": "D",
+  "input": "channel0=hematoxylin_od scaled, channel1=zeros, channel2=zeros",
+  "channel_axis": -1,
+  "diameter": 50,
+  "normalize": true,
+  "flow_threshold": 0.4,
+  "cellprob_threshold": 0.0,
+  "min_size": 15,
+  "n_detected": 1375,
+  "mask_fingerprint": "077778a2b6bbba50a6a143a6455f123240a101fa8ca25ac06c6c3531dc31a8b1",
+  "device": "cuda",
+  "created_utc": "2026-12-23T08:40:27.799197+00:00"
+}

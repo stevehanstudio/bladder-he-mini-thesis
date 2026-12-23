@@ -1,0 +1,3 @@
+pair,n_objects_with_extra,median_extra_minus_shared_hematoxylin,median_extra_minus_shared_eosin,pct_extra_lower_hematoxylin,pct_extra_higher_eosin,weighting
+A_vs_C,1739,-0.032580418545755815,0.001970820627684882,99.25415949512335,95.81181870338497,one value per matched object; empty extra regions excluded
+D_vs_C,3148,-0.03347782139370083,0.002235779993460675,98.89589905362776,93.56466876971609,one value per matched object; empty extra regions excluded

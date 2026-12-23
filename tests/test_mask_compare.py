@@ -11,7 +11,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from he_mini.mask_compare import iou_dice, match_label_images, object_table
+from he_mini.mask_compare import containment_candidates, iou_dice, match_label_images, object_table, overlap_table
 from he_mini.morphology import equivalent_diameter_um
 from he_mini.morphology_atlas import evaluation_exclusion_ids, match_pairs, pair_satisfies_controls
 from he_mini.stains import cellpose_inputs
@@ -83,11 +83,16 @@ def test_channel_arrangement_for_experiment_c():
     rgb[3:8, 3:8] = (90, 40, 110)
     inputs = cellpose_inputs(rgb)
     stacked = inputs["cellpose_hematoxylin_eosin"]
+    zeros = inputs["cellpose_hematoxylin_zeros"]
+    hematoxylin = inputs["cellpose_hematoxylin"]
     assert stacked.shape == (12, 12, 3)
     assert stacked.dtype == np.uint8
     assert np.all(stacked[..., 2] == 0)
     assert stacked[..., 0].max() > 0
     assert stacked[..., 1].max() > 0
+    assert np.array_equal(stacked[..., 0], hematoxylin[..., 0])
+    assert np.array_equal(zeros[..., 0], hematoxylin[..., 0])
+    assert np.all(zeros[..., 1] == 0) and np.all(zeros[..., 2] == 0)
 
 
 def test_pairwise_matching_respects_tolerances():
@@ -146,3 +151,70 @@ def test_interactive_filtering_logic():
     lo, hi = np.percentile(work.area_um2, [0, 100])
     filtered = work[(work.area_um2 >= lo) & (work.area_um2 <= hi)]
     assert list(filtered.object_id) == ["ROI_1_1"]
+
+
+def test_overlap_identical_disjoint_partial_containment_shift():
+    a = np.zeros((12, 12), dtype=np.int32)
+    b = np.zeros((12, 12), dtype=np.int32)
+    a[2:8, 2:8] = 1
+    b[2:8, 2:8] = 1
+    same = overlap_table(a, b)
+    assert len(same) == 1 and same.iloc[0].iou == 1.0
+
+    b[:] = 0
+    b[9:11, 9:11] = 1
+    disjoint = overlap_table(a, b)
+    assert disjoint.empty
+
+    b[:] = 0
+    b[2:8, 4:10] = 1
+    partial = overlap_table(a, b).iloc[0]
+    assert 0 < partial.iou < 1
+
+    b[:] = 0
+    b[1:9, 1:9] = 1
+    contained = overlap_table(a, b).iloc[0]
+    assert contained.frac_a_in_b == 1.0
+    assert contained.frac_b_in_a < 1.0
+
+    b[:] = 0
+    b[3:9, 3:9] = 1
+    shifted = overlap_table(a, b).iloc[0]
+    assert shifted.centroid_displacement_um > 0
+
+
+def test_empty_and_nonconsecutive_labels():
+    empty_a = np.zeros((6, 6), dtype=np.int32)
+    empty_b = np.zeros((6, 6), dtype=np.int32)
+    result = match_label_images(empty_a, empty_b)
+    assert result["matches"].empty
+    a = np.zeros((8, 8), dtype=np.int32)
+    b = np.zeros((8, 8), dtype=np.int32)
+    a[1:4, 1:4] = 7
+    b[1:4, 1:4] = 3
+    matched = match_label_images(a, b, min_iou=0.5)
+    assert list(matched["matches"].label_a) == [7]
+    assert list(matched["matches"].label_b) == [3]
+
+
+def test_containment_and_competing_assignment():
+    a = np.zeros((16, 16), dtype=np.int32)
+    c = np.zeros((16, 16), dtype=np.int32)
+    a[2:6, 2:6] = 1
+    a[2:6, 10:14] = 2
+    c[1:8, 1:8] = 4
+    c[2:6, 10:14] = 5
+    overlaps = overlap_table(a, c)
+    cand = containment_candidates(overlaps, min_frac_a_in_b=0.5)
+    assert set(cand.label_a) == {1, 2}
+    matched = match_label_images(a, c, min_iou=0.3, overlaps=overlaps)
+    assert len(matched["matches"]) == 2
+
+    compete_a = np.zeros((10, 10), dtype=np.int32)
+    compete_b = np.zeros((10, 10), dtype=np.int32)
+    compete_a[1:7, 1:7] = 1
+    compete_b[1:7, 1:6] = 1
+    compete_b[1:7, 6:8] = 2
+    result = match_label_images(compete_a, compete_b, min_iou=0.2)
+    assert len(result["matches"]) == 1
+    assert int(result["matches"].iloc[0].label_b) == 1

@@ -1,0 +1,141 @@
+{
+  "B": {
+    "input_shape": [
+      1024,
+      1024,
+      3
+    ],
+    "input_dtype": "uint8",
+    "channel_axis": -1,
+    "converted_shape": [
+      1024,
+      1024,
+      3
+    ],
+    "resized_shape": [
+      1,
+      614,
+      614,
+      3
+    ],
+    "normalized_shape": [
+      1,
+      614,
+      614,
+      3
+    ],
+    "normalized_dtype": "float32",
+    "channel_ptp_before": [
+      255.0,
+      255.0,
+      255.0
+    ],
+    "channel_ptp_after": [
+      1.0448678731918335,
+      1.0448678731918335,
+      1.0448678731918335
+    ],
+    "has_nan": false,
+    "has_inf": false,
+    "zero_channels_remain_zero": [
+      false,
+      false,
+      false
+    ]
+  },
+  "C": {
+    "input_shape": [
+      1024,
+      1024,
+      3
+    ],
+    "input_dtype": "uint8",
+    "channel_axis": -1,
+    "converted_shape": [
+      1024,
+      1024,
+      3
+    ],
+    "resized_shape": [
+      1,
+      614,
+      614,
+      3
+    ],
+    "normalized_shape": [
+      1,
+      614,
+      614,
+      3
+    ],
+    "normalized_dtype": "float32",
+    "channel_ptp_before": [
+      255.0,
+      255.0,
+      0.0
+    ],
+    "channel_ptp_after": [
+      1.0448678731918335,
+      1.0240963697433472,
+      0.0
+    ],
+    "has_nan": false,
+    "has_inf": false,
+    "zero_channels_remain_zero": [
+      false,
+      false,
+      true
+    ]
+  },
+  "D": {
+    "input_shape": [
+      1024,
+      1024,
+      3
+    ],
+    "input_dtype": "uint8",
+    "channel_axis": -1,
+    "converted_shape": [
+      1024,
+      1024,
+      3
+    ],
+    "resized_shape": [
+      1,
+      614,
+      614,
+      3
+    ],
+    "normalized_shape": [
+      1,
+      614,
+      614,
+      3
+    ],
+    "normalized_dtype": "float32",
+    "channel_ptp_before": [
+      255.0,
+      0.0,
+      0.0
+    ],
+    "channel_ptp_after": [
+      1.0448678731918335,
+      0.0,
+      0.0
+    ],
+    "has_nan": false,
+    "has_inf": false,
+    "zero_channels_remain_zero": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hematoxylin_channel_equivalence": {
+    "B_vs_C_max_abs": 0.0,
+    "C_vs_D_max_abs": 0.0,
+    "B_vs_D_max_abs": 0.0,
+    "same_pre_cellpose_hematoxylin": true
+  },
+  "B_duplicated_channels_equal_after_norm": true
+}

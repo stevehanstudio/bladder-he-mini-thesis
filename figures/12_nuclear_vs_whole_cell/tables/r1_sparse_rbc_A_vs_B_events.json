@@ -313,24 +313,6 @@
   ],
   "n_splits": 1,
   "n_merges": 1,
-  "splits": [
-    {
-      "label_a": 65,
-      "labels_b": [
-        339,
-        341
-      ],
-      "n": 2
-    }
-  ],
-  "merges": [
-    {
-      "label_b": 308,
-      "labels_a": [
-        29,
-        30
-      ],
-      "n": 2
-    }
-  ]
+  "n_ambiguous_a": 1,
+  "assignment_objective": "maximize IoU; pairs below min_iou are excluded before assignment"
 }

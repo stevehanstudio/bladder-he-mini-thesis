@@ -1,0 +1,15 @@
+{
+  "created_utc": "2026-12-23T08:47:47.586771+00:00",
+  "runtime_s": 189.20140092499787,
+  "overlap_runtime_s": 2.6443752760533243,
+  "n_overlap_tables": 36,
+  "previous_abc_analysis_runtime_s": 293.6,
+  "fields": [
+    "r1_dense_lymph",
+    "r1_epithelial_vessel",
+    "r1_sparse_rbc",
+    "r2_dense_fold",
+    "r2_mixed_nuclei",
+    "r2_stroma_sparse"
+  ]
+}

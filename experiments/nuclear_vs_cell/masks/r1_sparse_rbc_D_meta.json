@@ -1,0 +1,15 @@
+{
+  "field": "r1_sparse_rbc",
+  "experiment": "D",
+  "input": "channel0=hematoxylin_od scaled, channel1=zeros, channel2=zeros",
+  "channel_axis": -1,
+  "diameter": 50,
+  "normalize": true,
+  "flow_threshold": 0.4,
+  "cellprob_threshold": 0.0,
+  "min_size": 15,
+  "n_detected": 419,
+  "mask_fingerprint": "cf1128a6847df80b066e8df5f93e2c6db0d61769ace3618c57b67be57d16b716",
+  "device": "cuda",
+  "created_utc": "2026-12-23T08:40:25.751092+00:00"
+}

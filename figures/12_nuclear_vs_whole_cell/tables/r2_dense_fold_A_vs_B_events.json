@@ -155,64 +155,6 @@
   ],
   "n_splits": 5,
   "n_merges": 2,
-  "splits": [
-    {
-      "label_a": 37,
-      "labels_b": [
-        46,
-        49
-      ],
-      "n": 2
-    },
-    {
-      "label_a": 505,
-      "labels_b": [
-        547,
-        566
-      ],
-      "n": 2
-    },
-    {
-      "label_a": 642,
-      "labels_b": [
-        704,
-        722
-      ],
-      "n": 2
-    },
-    {
-      "label_a": 966,
-      "labels_b": [
-        1047,
-        1060
-      ],
-      "n": 2
-    },
-    {
-      "label_a": 1121,
-      "labels_b": [
-        1208,
-        1209
-      ],
-      "n": 2
-    }
-  ],
-  "merges": [
-    {
-      "label_b": 547,
-      "labels_a": [
-        491,
-        505
-      ],
-      "n": 2
-    },
-    {
-      "label_b": 1371,
-      "labels_a": [
-        1272,
-        1290
-      ],
-      "n": 2
-    }
-  ]
+  "n_ambiguous_a": 5,
+  "assignment_objective": "maximize IoU; pairs below min_iou are excluded before assignment"
 }

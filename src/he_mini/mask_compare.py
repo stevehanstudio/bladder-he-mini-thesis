@@ -1,4 +1,9 @@
-"""Pixel-level mask matching and overlap metrics."""
+"""Pixel-level mask matching and overlap metrics.
+
+Overlap is computed from a sparse label contingency table. Full-image Boolean
+masks are not rebuilt for every object pair. One-to-one matching uses the
+Hungarian algorithm on IoU, with the minimum IoU enforced during assignment.
+"""
 
 from __future__ import annotations
 
@@ -30,10 +35,10 @@ def object_table(masks: np.ndarray, mpp: float = MPP_UM) -> pd.DataFrame:
                 "label": int(region.label),
                 "area_px": int(region.area),
                 "area_um2": area_um2,
-                "equivalent_diameter_um": float(equivalent_diameter_um(area_um2)),
+                "equivalent_diameter_um": float(np.asarray(equivalent_diameter_um(area_um2))),
                 "eccentricity": float(region.eccentricity),
                 "solidity": float(region.solidity),
-                "circularity": float(circularity(region.area, peri)) if peri and peri > 0 else np.nan,
+                "circularity": float(np.asarray(circularity(region.area, peri))) if peri and peri > 0 else np.nan,
                 "centroid_y": float(region.centroid[0]),
                 "centroid_x": float(region.centroid[1]),
             }
@@ -41,97 +46,189 @@ def object_table(masks: np.ndarray, mpp: float = MPP_UM) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _label_areas(masks: np.ndarray) -> np.ndarray:
+    if masks.size == 0 or masks.max() == 0:
+        return np.zeros(1, dtype=np.int64)
+    return np.bincount(masks.ravel().astype(np.int64))
+
+
+def _centroids(masks: np.ndarray) -> dict[int, tuple[float, float]]:
+    return {int(p.label): (float(p.centroid[0]), float(p.centroid[1])) for p in regionprops(masks)}
+
+
+def overlap_table(mask_a: np.ndarray, mask_b: np.ndarray, mpp: float = MPP_UM) -> pd.DataFrame:
+    """Return every overlapping label pair and its pixel-overlap metrics."""
+    if mask_a.shape != mask_b.shape:
+        raise ValueError("Mask images must have the same shape")
+    areas_a = _label_areas(mask_a)
+    areas_b = _label_areas(mask_b)
+    flat_a = mask_a.ravel().astype(np.int64)
+    flat_b = mask_b.ravel().astype(np.int64)
+    both = (flat_a > 0) & (flat_b > 0)
+    if not np.any(both):
+        return pd.DataFrame(
+            columns=[
+                "label_a",
+                "label_b",
+                "intersection_px",
+                "area_a_px",
+                "area_b_px",
+                "union_px",
+                "iou",
+                "dice",
+                "frac_a_in_b",
+                "frac_b_in_a",
+            ]
+        )
+    max_b = int(flat_b.max()) + 1
+    keys = flat_a[both] * max_b + flat_b[both]
+    uniq, counts = np.unique(keys, return_counts=True)
+    labels_a = (uniq // max_b).astype(int)
+    labels_b = (uniq % max_b).astype(int)
+    rows = []
+    cents_a = _centroids(mask_a)
+    cents_b = _centroids(mask_b)
+    for la, lb, inter in zip(labels_a, labels_b, counts):
+        area_a = int(areas_a[la]) if la < len(areas_a) else 0
+        area_b = int(areas_b[lb]) if lb < len(areas_b) else 0
+        union = area_a + area_b - int(inter)
+        iou = float(inter / union) if union else 0.0
+        dice = float(2 * inter / (area_a + area_b)) if (area_a + area_b) else 0.0
+        cy_a, cx_a = cents_a.get(int(la), (np.nan, np.nan))
+        cy_b, cx_b = cents_b.get(int(lb), (np.nan, np.nan))
+        area_a_um2 = area_a * mpp ** 2
+        area_b_um2 = area_b * mpp ** 2
+        diam_a = float(np.asarray(equivalent_diameter_um(area_a_um2)))
+        diam_b = float(np.asarray(equivalent_diameter_um(area_b_um2)))
+        rows.append(
+            {
+                "label_a": int(la),
+                "label_b": int(lb),
+                "intersection_px": int(inter),
+                "area_a_px": area_a,
+                "area_b_px": area_b,
+                "union_px": int(union),
+                "iou": iou,
+                "dice": dice,
+                "frac_a_in_b": float(inter / area_a) if area_a else np.nan,
+                "frac_b_in_a": float(inter / area_b) if area_b else np.nan,
+                "area_a_um2": area_a_um2,
+                "area_b_um2": area_b_um2,
+                "area_ratio_b_over_a": area_b_um2 / area_a_um2 if area_a_um2 else np.nan,
+                "additional_b_minus_a_px": int(area_b - inter),
+                "only_a_px": int(area_a - inter),
+                "additional_b_minus_a_um2": (area_b - inter) * mpp ** 2,
+                "only_a_um2": (area_a - inter) * mpp ** 2,
+                "diameter_a_um": diam_a,
+                "diameter_b_um": diam_b,
+                "diameter_difference_um": diam_b - diam_a,
+                "equivalent_radial_expansion_um": (diam_b - diam_a) / 2.0,
+                "centroid_displacement_um": float(np.hypot(cy_a - cy_b, cx_a - cx_b) * mpp),
+                "area_difference_um2": area_a_um2 - area_b_um2,
+                "area_ratio_a_over_b": area_a_um2 / area_b_um2 if area_b_um2 else np.nan,
+                "frac_a_outside_b": float(1.0 - inter / area_a) if area_a else np.nan,
+                "frac_b_outside_a": float(1.0 - inter / area_b) if area_b else np.nan,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def match_from_overlap(
+    overlaps: pd.DataFrame,
+    labels_a: list[int],
+    labels_b: list[int],
+    min_iou: float = 0.5,
+) -> dict:
+    """One-to-one Hungarian matching that ignores pairs below min_iou."""
+    if overlaps.empty or not labels_a or not labels_b:
+        return {
+            "matches": pd.DataFrame(),
+            "unmatched_a": list(labels_a),
+            "unmatched_b": list(labels_b),
+            "splits_a_to_b": [],
+            "merges_b_from_a": [],
+            "ambiguous_a": [],
+            "min_iou": min_iou,
+        }
+    index_a = {lab: i for i, lab in enumerate(labels_a)}
+    index_b = {lab: i for i, lab in enumerate(labels_b)}
+    iou = np.zeros((len(labels_a), len(labels_b)), dtype=float)
+    lookup = {}
+    for rec in overlaps.itertuples(index=False):
+        if rec.label_a in index_a and rec.label_b in index_b:
+            iou[index_a[rec.label_a], index_b[rec.label_b]] = rec.iou
+            lookup[(int(rec.label_a), int(rec.label_b))] = rec
+    cost = 1.0 - iou
+    cost[iou < min_iou] = 1e6
+    ri, cj = linear_sum_assignment(cost)
+    match_rows = []
+    used_a = set()
+    used_b = set()
+    for i, j in zip(ri, cj):
+        if iou[i, j] < min_iou:
+            continue
+        rec = lookup.get((labels_a[i], labels_b[j]))
+        if rec is None:
+            continue
+        match_rows.append(overlaps[(overlaps.label_a == labels_a[i]) & (overlaps.label_b == labels_b[j])].iloc[0].to_dict())
+        used_a.add(labels_a[i])
+        used_b.add(labels_b[j])
+
+    splits = []
+    merges = []
+    ambiguous_a = []
+    partners_a = overlaps[overlaps.iou >= 0.1].groupby("label_a")["label_b"].apply(list)
+    partners_b = overlaps[overlaps.iou >= 0.1].groupby("label_b")["label_a"].apply(list)
+    for la, partners in partners_a.items():
+        if len(partners) > 1:
+            splits.append({"label_a": int(la), "labels_b": [int(x) for x in partners], "n": len(partners)})
+            ambiguous_a.append(int(la))
+    for lb, partners in partners_b.items():
+        if len(partners) > 1:
+            merges.append({"label_b": int(lb), "labels_a": [int(x) for x in partners], "n": len(partners)})
+    return {
+        "matches": pd.DataFrame(match_rows),
+        "unmatched_a": [la for la in labels_a if la not in used_a],
+        "unmatched_b": [lb for lb in labels_b if lb not in used_b],
+        "splits_a_to_b": splits,
+        "merges_b_from_a": merges,
+        "ambiguous_a": ambiguous_a,
+        "min_iou": min_iou,
+        "assignment_objective": "maximize IoU; pairs below min_iou are excluded before assignment",
+    }
+
+
 def match_label_images(
     mask_a: np.ndarray,
     mask_b: np.ndarray,
     min_iou: float = 0.5,
     mpp: float = MPP_UM,
+    overlaps: pd.DataFrame | None = None,
 ) -> dict:
     """One-to-one matching by IoU with the Hungarian algorithm."""
-    props_a = {int(p.label): p for p in regionprops(mask_a)}
-    props_b = {int(p.label): p for p in regionprops(mask_b)}
-    labels_a = list(props_a)
-    labels_b = list(props_b)
-    iou = np.zeros((len(labels_a), len(labels_b)), dtype=float)
-    cents_b = np.array([props_b[lb].centroid for lb in labels_b]) if labels_b else np.zeros((0, 2))
-    for i, la in enumerate(labels_a):
-        pa = props_a[la]
-        if len(labels_b) == 0:
-            continue
-        dist = np.linalg.norm(cents_b - np.array(pa.centroid), axis=1)
-        nearby = np.where(dist <= 40.0)[0]
-        a_full = mask_a == la
-        for j in nearby:
-            lb = labels_b[j]
-            pb = props_b[lb]
-            r0 = min(pa.bbox[0], pb.bbox[0])
-            c0 = min(pa.bbox[1], pb.bbox[1])
-            r1 = max(pa.bbox[2], pb.bbox[2])
-            c1 = max(pa.bbox[3], pb.bbox[3])
-            a = a_full[r0:r1, c0:c1]
-            b = mask_b[r0:r1, c0:c1] == lb
-            iou[i, j] = iou_dice(a, b)[0]
-    if iou.size == 0:
-        assigned = []
-    else:
-        cost = 1.0 - iou
-        ri, cj = linear_sum_assignment(cost)
-        assigned = [(labels_a[i], labels_b[j], float(iou[i, j])) for i, j in zip(ri, cj)]
+    labels_a = [int(x) for x in np.unique(mask_a) if x > 0]
+    labels_b = [int(x) for x in np.unique(mask_b) if x > 0]
+    table = overlap_table(mask_a, mask_b, mpp=mpp) if overlaps is None else overlaps
+    return match_from_overlap(table, labels_a, labels_b, min_iou=min_iou)
 
-    matches = []
-    used_a = set()
-    used_b = set()
-    for la, lb, score in assigned:
-        if score < min_iou:
-            continue
-        a = mask_a == la
-        b = mask_b == lb
-        iou_v, dice_v = iou_dice(a, b)
-        area_a = float(a.sum()) * mpp ** 2
-        area_b = float(b.sum()) * mpp ** 2
-        cy_a, cx_a = props_a[la].centroid
-        cy_b, cx_b = props_b[lb].centroid
-        matches.append(
-            {
-                "label_a": la,
-                "label_b": lb,
-                "iou": iou_v,
-                "dice": dice_v,
-                "area_a_um2": area_a,
-                "area_b_um2": area_b,
-                "area_difference_um2": area_a - area_b,
-                "area_ratio_a_over_b": area_a / area_b if area_b else np.nan,
-                "diameter_a_um": float(equivalent_diameter_um(area_a)),
-                "diameter_b_um": float(equivalent_diameter_um(area_b)),
-                "diameter_difference_um": float(equivalent_diameter_um(area_a) - equivalent_diameter_um(area_b)),
-                "centroid_displacement_um": float(np.hypot(cy_a - cy_b, cx_a - cx_b) * mpp),
-                "frac_a_outside_b": float(np.logical_and(a, ~b).sum() / a.sum()) if a.sum() else np.nan,
-                "frac_b_outside_a": float(np.logical_and(b, ~a).sum() / b.sum()) if b.sum() else np.nan,
-            }
-        )
-        used_a.add(la)
-        used_b.add(lb)
 
-    overlap_ab = iou >= 0.1
-    splits = []
-    merges = []
-    for i, la in enumerate(labels_a):
-        partners = [labels_b[j] for j in range(len(labels_b)) if overlap_ab[i, j]]
-        if len(partners) > 1:
-            splits.append({"label_a": la, "labels_b": partners, "n": len(partners)})
-    for j, lb in enumerate(labels_b):
-        partners = [labels_a[i] for i in range(len(labels_a)) if overlap_ab[i, j]]
-        if len(partners) > 1:
-            merges.append({"label_b": lb, "labels_a": partners, "n": len(partners)})
-
-    return {
-        "matches": pd.DataFrame(matches),
-        "unmatched_a": [la for la in labels_a if la not in used_a],
-        "unmatched_b": [lb for lb in labels_b if lb not in used_b],
-        "splits_a_to_b": splits,
-        "merges_b_from_a": merges,
-        "min_iou": min_iou,
-    }
+def containment_candidates(
+    overlaps: pd.DataFrame,
+    min_frac_a_in_b: float = 0.5,
+) -> pd.DataFrame:
+    """Candidate correspondences based on containment, independent of strict IoU."""
+    if overlaps.empty:
+        return overlaps.copy()
+    work = overlaps[overlaps.frac_a_in_b >= min_frac_a_in_b].copy()
+    if work.empty:
+        return work
+    work["n_b_for_a"] = work.groupby("label_a")["label_b"].transform("count")
+    work["n_a_for_b"] = work.groupby("label_b")["label_a"].transform("count")
+    work["relationship"] = "one_to_one"
+    work.loc[work.n_b_for_a > 1, "relationship"] = "split_or_ambiguous"
+    work.loc[work.n_a_for_b > 1, "relationship"] = "merge_or_ambiguous"
+    work.loc[(work.n_b_for_a > 1) & (work.n_a_for_b > 1), "relationship"] = "complex_ambiguous"
+    return work
 
 
 def region_stain_summary(rgb_od: dict[str, np.ndarray], region: np.ndarray, mpp: float = MPP_UM) -> dict:
@@ -141,13 +238,19 @@ def region_stain_summary(rgb_od: dict[str, np.ndarray], region: np.ndarray, mpp:
             "n_pixels": 0,
             "area_um2": 0.0,
             "hematoxylin_od_mean": np.nan,
+            "hematoxylin_od_median": np.nan,
             "eosin_od_mean": np.nan,
+            "eosin_od_median": np.nan,
             "grayscale_mean": np.nan,
+            "empty": True,
         }
     return {
         "n_pixels": n,
         "area_um2": n * mpp ** 2,
         "hematoxylin_od_mean": float(rgb_od["hematoxylin_od"][region].mean()),
+        "hematoxylin_od_median": float(np.median(rgb_od["hematoxylin_od"][region])),
         "eosin_od_mean": float(rgb_od["eosin_od"][region].mean()),
+        "eosin_od_median": float(np.median(rgb_od["eosin_od"][region])),
         "grayscale_mean": float(rgb_od["grayscale"][region].mean()),
+        "empty": False,
     }
