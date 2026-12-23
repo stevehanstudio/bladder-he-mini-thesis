@@ -1,0 +1,15 @@
+{
+  "field": "r2_stroma_sparse",
+  "experiment": "C",
+  "input": "channel0=hematoxylin_od scaled, channel1=eosin_od scaled, channel2=zeros",
+  "channel_axis": -1,
+  "diameter": 50,
+  "normalize": true,
+  "flow_threshold": 0.4,
+  "cellprob_threshold": 0.0,
+  "min_size": 15,
+  "n_detected": 332,
+  "mask_fingerprint": "6decd00b591a38b8d2ed902583d8478a3811bae9ac2b3e4ec68f93836b5adb38",
+  "device": "cuda",
+  "created_utc": "2026-12-23T08:05:14.732383+00:00"
+}

@@ -103,6 +103,37 @@ def test_undo_create_and_revise():
         assert restored.morphology_annotation == "small_round_dark"
 
 
+def test_optional_attributes_survive_save_reload_and_blank_revision():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        save_annotation(
+            _record(shape_attribute="oval", size_attribute="small", stain_attribute="dark"),
+            root=root,
+        )
+        loaded = lookup_annotation(load_current_annotations(root), "ROI_1_5", "tester", 1)
+        assert loaded.shape_attribute == "oval"
+        assert loaded.size_attribute == "small"
+        assert loaded.stain_attribute == "dark"
+        save_annotation(_record(notes="revised without optional fields"), root=root)
+        revised = lookup_annotation(load_current_annotations(root), "ROI_1_5", "tester", 1)
+        assert revised.notes == "revised without optional fields"
+        assert revised.shape_attribute == "oval"
+        assert revised.size_attribute == "small"
+        assert revised.stain_attribute == "dark"
+        save_annotation(
+            _record(shape_attribute="elongated", size_attribute="medium", stain_attribute="light", notes="explicit edit"),
+            root=root,
+        )
+        edited = lookup_annotation(load_current_annotations(root), "ROI_1_5", "tester", 1)
+        assert edited.shape_attribute == "elongated"
+        previous = loaded.to_dict()
+        restore_annotation(previous, edited.to_dict(), root=root)
+        restored = lookup_annotation(load_current_annotations(root), "ROI_1_5", "tester", 1)
+        assert restored.shape_attribute == "oval"
+        assert restored.size_attribute == "small"
+        assert restored.stain_attribute == "dark"
+
+
 def test_session_positions_are_separate():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

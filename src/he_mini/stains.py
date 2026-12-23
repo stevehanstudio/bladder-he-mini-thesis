@@ -52,4 +52,12 @@ def cellpose_inputs(rgb: np.ndarray) -> dict[str, np.ndarray]:
         "display_hematoxylin": h01,
         "display_eosin": percentile_scale(stains["eosin_od"]),
         "display_residual": percentile_scale(stains["residual_od"]),
+        "cellpose_hematoxylin_eosin": np.stack(
+            [
+                to_uint8(h01),
+                to_uint8(percentile_scale(stains["eosin_od"])),
+                np.zeros(rgb.shape[:2], dtype=np.uint8),
+            ],
+            axis=-1,
+        ),
     }

@@ -26,10 +26,11 @@ ROI 1 contains vessels, densely packed small dark nuclei, and larger surrounding
 08. Leiden resolution analysis — complete
 09. Cluster separation and overlap — complete
 10. Manual annotation and quality control — complete
-11. Nuclear morphology atlas — this iteration
-12. Random Forest classification — planned
-13. Spatial analysis — planned
-14. Integrated findings and conclusions — planned
+11. Nuclear morphology atlas — complete
+12. Nuclear versus whole-cell segmentation — this iteration
+13. Random Forest classification — planned
+14. Spatial analysis — planned
+15. Integrated findings and conclusions — planned
 Simplified Google Colab submission notebook — planned
 Final Word mini-thesis — planned
 
@@ -46,6 +47,7 @@ Final Word mini-thesis — planned
 - [09_cluster_separation_and_overlap.ipynb](notebooks/09_cluster_separation_and_overlap.ipynb)
 - [10_manual_annotation_and_quality_control.ipynb](notebooks/10_manual_annotation_and_quality_control.ipynb)
 - [11_nuclear_morphology_atlas.ipynb](notebooks/11_nuclear_morphology_atlas.ipynb)
+- [12_nuclear_vs_whole_cell_segmentation.ipynb](notebooks/12_nuclear_vs_whole_cell_segmentation.ipynb)
 
 ## Current observations
 

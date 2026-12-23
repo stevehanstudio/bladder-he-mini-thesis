@@ -228,6 +228,11 @@ def save_annotation(record: dict, root: Path | None = None, review_pass: int = 1
     payload = _payload_from_record(record, review_pass=review_pass)
     key = annotation_key(payload)
     existing = lookup_annotation(current, *key)
+    if existing is not None:
+        for column in OPTIONAL_ATTRIBUTE_COLUMNS:
+            if not payload.get(column):
+                previous = existing.get(column)
+                payload[column] = "" if pd.isna(previous) else str(previous)
     history = dict(payload)
     history["action"] = "revise" if existing is not None else "create"
     if existing is not None:

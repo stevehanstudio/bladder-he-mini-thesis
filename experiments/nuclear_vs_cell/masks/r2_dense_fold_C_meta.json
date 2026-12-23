@@ -1,0 +1,15 @@
+{
+  "field": "r2_dense_fold",
+  "experiment": "C",
+  "input": "channel0=hematoxylin_od scaled, channel1=eosin_od scaled, channel2=zeros",
+  "channel_axis": -1,
+  "diameter": 50,
+  "normalize": true,
+  "flow_threshold": 0.4,
+  "cellprob_threshold": 0.0,
+  "min_size": 15,
+  "n_detected": 1680,
+  "mask_fingerprint": "1ef4ec3b6e765c918d22f04dadb3edad0b45c284e134a7e412ea2faeea502e56",
+  "device": "cuda",
+  "created_utc": "2026-12-23T08:05:12.572466+00:00"
+}

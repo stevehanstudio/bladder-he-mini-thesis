@@ -253,6 +253,26 @@ def feature_dictionary(table: pd.DataFrame, features: list[str] | None = None) -
     return pd.DataFrame(rows)
 
 
+def evaluation_exclusion_ids(root: Path | None = None) -> set[str]:
+    """Nuclei in reserved evaluation blocks. Previous atlas exposure does not remove them."""
+    root = project_root() if root is None else Path(root)
+    reserved_path = root / "results" / "annotations" / "nuclear_morphology" / "reserved_evaluation_blocks.csv"
+    blocks_path = root / "results" / "annotations" / "nuclear_morphology" / "spatial_blocks.csv"
+    if not reserved_path.exists() or not blocks_path.exists():
+        return set()
+    reserved = set(pd.read_csv(reserved_path).spatial_block_id)
+    blocks = pd.read_csv(blocks_path)
+    return set(blocks.loc[blocks.spatial_block_id.isin(reserved), "object_id"].astype(str))
+
+
+def educational_pool(table: pd.DataFrame, root: Path | None = None, exclude_evaluation: bool = True) -> pd.DataFrame:
+    work = table[table.eligible].copy() if "eligible" in table.columns else table.copy()
+    if exclude_evaluation:
+        excluded = evaluation_exclusion_ids(root)
+        work = work[~work.object_id.isin(excluded)]
+    return work
+
+
 def sample_percentile_nuclei(
     table: pd.DataFrame,
     feature: str,
@@ -260,8 +280,9 @@ def sample_percentile_nuclei(
     n_per: int = N_PER_PERCENTILE,
     seed: int = SEED,
     eligible_only: bool = True,
+    exclude_evaluation: bool = True,
 ) -> pd.DataFrame:
-    work = table[table.eligible].copy() if eligible_only and "eligible" in table.columns else table.copy()
+    work = educational_pool(table, exclude_evaluation=exclude_evaluation) if eligible_only else table.copy()
     work = work[np.isfinite(work[feature])]
     rng = np.random.default_rng(seed)
     used = set()
@@ -303,41 +324,100 @@ def sample_percentile_nuclei(
     return pd.DataFrame(rows)
 
 
+def pair_satisfies_controls(a: pd.Series, b: pd.Series, controls: dict[str, float]) -> bool:
+    return all(abs(float(b[feature]) - float(a[feature])) <= float(tol) for feature, tol in controls.items())
+
+
+def match_pairs(
+    table: pd.DataFrame,
+    vary: str,
+    controls: dict[str, float],
+    n_pairs: int = 4,
+    seed: int = SEED,
+    candidate_n: int = 2500,
+) -> dict:
+    """Find distinct pairs that satisfy pairwise control tolerances.
+
+    Tolerances are never relaxed. If no valid pair exists, the result records that
+    explicitly.
+    """
+    work = table[table.eligible].copy() if "eligible" in table.columns else table.copy()
+    work = work.dropna(subset=[vary, *controls]).reset_index(drop=True)
+    # Search beyond the most extreme nuclei. Extreme target values often fail the
+    # pairwise control tolerances even when valid, less extreme pairs exist.
+    pool_n = min(max(candidate_n, 2500), len(work))
+    low = work.nsmallest(pool_n, vary)
+    high = work.nlargest(pool_n, vary)
+    high_ids = high.object_id.to_numpy()
+    high_vary = high[vary].to_numpy(dtype=float)
+    candidates = []
+    for a in low.itertuples(index=False):
+        mask = high_ids != a.object_id
+        mask &= high_vary > float(getattr(a, vary))
+        for feature, tol in controls.items():
+            mask &= np.abs(high[feature].to_numpy(dtype=float) - float(getattr(a, feature))) <= float(tol)
+        if not np.any(mask):
+            continue
+        hits = high.loc[mask]
+        for b in hits.itertuples(index=False):
+            candidates.append(
+                {
+                    "low_object_id": a.object_id,
+                    "high_object_id": b.object_id,
+                    "low_value": float(getattr(a, vary)),
+                    "high_value": float(getattr(b, vary)),
+                    "vary_difference": float(getattr(b, vary) - getattr(a, vary)),
+                    "control_differences": {feature: float(getattr(b, feature) - getattr(a, feature)) for feature in controls},
+                    "control_abs_differences": {feature: abs(float(getattr(b, feature) - getattr(a, feature))) for feature in controls},
+                }
+            )
+    candidates.sort(key=lambda rec: rec["vary_difference"], reverse=True)
+    picked = []
+    used = set()
+    for rec in candidates:
+        if rec["low_object_id"] in used or rec["high_object_id"] in used:
+            continue
+        picked.append(rec)
+        used.add(rec["low_object_id"])
+        used.add(rec["high_object_id"])
+        if len(picked) >= n_pairs:
+            break
+    return {
+        "vary": vary,
+        "controls": controls,
+        "n_candidate_pairs": len(candidates),
+        "n_returned_pairs": len(picked),
+        "status": "ok" if picked else "no_valid_pair",
+        "pairs": picked,
+        "seed": seed,
+    }
+
+
 def match_pair(
     table: pd.DataFrame,
     vary: str,
     controls: dict[str, float],
     seed: int = SEED,
 ) -> dict:
-    """Find two eligible nuclei close on control features and far apart on `vary`."""
-    work = table[table.eligible].copy() if "eligible" in table.columns else table.copy()
-    work = work.dropna(subset=[vary, *controls])
-    score = np.zeros(len(work))
-    for feature, tol in controls.items():
-        scale = float(work[feature].std(ddof=0) or 1.0)
-        score += ((work[feature] - work[feature].median()) / scale).abs() * 0.0
-        work[f"_tol_{feature}"] = tol
-    # Restrict to nuclei near the pooled median of each control feature.
-    mask = np.ones(len(work), dtype=bool)
-    for feature, tol in controls.items():
-        median = float(work[feature].median())
-        mask &= (work[feature] - median).abs() <= tol
-    cand = work.loc[mask]
-    if len(cand) < 2:
-        cand = work
-    low = cand.nsmallest(12, vary)
-    high = cand.nlargest(12, vary)
-    rng = np.random.default_rng(seed)
-    a = low.iloc[int(rng.integers(0, len(low)))]
-    b = high.iloc[int(rng.integers(0, len(high)))]
+    """Return the strongest valid pair, or an explicit no-match record."""
+    result = match_pairs(table, vary, controls, n_pairs=1, seed=seed)
+    if not result["pairs"]:
+        return {
+            "vary": vary,
+            "controls": controls,
+            "status": "no_valid_pair",
+            "low_object_id": None,
+            "high_object_id": None,
+            "low_value": np.nan,
+            "high_value": np.nan,
+            "control_differences": {},
+        }
+    pair = result["pairs"][0]
     return {
         "vary": vary,
         "controls": controls,
-        "low_object_id": a.object_id,
-        "high_object_id": b.object_id,
-        "low_value": float(a[vary]),
-        "high_value": float(b[vary]),
-        "control_differences": {feature: float(b[feature] - a[feature]) for feature in controls},
+        "status": "ok",
+        **pair,
     }
 
 

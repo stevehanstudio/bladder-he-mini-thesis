@@ -291,6 +291,17 @@ class AnnotationDock:
                 if cidx >= 0:
                     self.confidence.setCurrentIndex(cidx)
                 self.notes.setPlainText(str(existing.notes) if pd.notna(existing.notes) else "")
+                for combo, column in (
+                    (self.shape_attr, "shape_attribute"),
+                    (self.size_attr, "size_attribute"),
+                    (self.stain_attr, "stain_attribute"),
+                ):
+                    value = existing.get(column) if hasattr(existing, "get") else existing[column] if column in existing.index else ""
+                    if pd.isna(value) or value in (None, ""):
+                        combo.setCurrentIndex(0)
+                    else:
+                        idx = combo.findText(str(value))
+                        combo.setCurrentIndex(idx if idx >= 0 else 0)
         self.session.select_label(int(row.label), center=True, source="annotation")
         self.refresh_crop()
         self._persist_session()

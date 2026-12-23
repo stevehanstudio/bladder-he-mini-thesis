@@ -35,7 +35,9 @@ from he_mini.morphology_atlas import (
     load_atlas_table,
     load_roi_images,
     manual_haralick_from_probs,
+    evaluation_exclusion_ids,
     match_pair,
+    match_pairs,
     normalize_glcm,
     nucleus_views,
     pooled_display_limits,
@@ -271,21 +273,50 @@ def matched_figures(table: pd.DataFrame, limits: dict) -> pd.DataFrame:
     lookup = table.set_index("object_id")
     rows = []
     for vary, controls in specs:
-        match = match_pair(table, vary, controls)
-        rows.append(match)
-        fig, axes = plt.subplots(2, 2, figsize=(6.2, 6.0))
-        for col, object_id in enumerate([match["low_object_id"], match["high_object_id"]]):
-            rec = lookup.loc[object_id].copy()
-            rec["object_id"] = object_id
-            views = nucleus_views(rec, display_limits=limits)
-            axes[0, col].imshow(views["rgb"])
-            axes[1, col].imshow(views["overlay"])
-            axes[0, col].set_title(f"{object_id}\n{vary}={rec[vary]:.3g}", fontsize=8)
-            axes[0, col].axis("off")
-            axes[1, col].axis("off")
-        fig.suptitle(f"Matched comparison: {display_name(vary)}")
-        fig.tight_layout()
-        save_fig(fig, FIG / "relationships", f"matched_{vary}")
+        result = match_pairs(table, vary, controls, n_pairs=4)
+        if result["status"] != "ok":
+            rows.append(
+                {
+                    "vary": vary,
+                    "controls": controls,
+                    "status": "no_valid_pair",
+                    "pair_rank": 0,
+                    "low_object_id": None,
+                    "high_object_id": None,
+                    "low_value": np.nan,
+                    "high_value": np.nan,
+                    "control_differences": {},
+                    "matching_tolerances": controls,
+                }
+            )
+            continue
+        for rank, match in enumerate(result["pairs"], start=1):
+            rec = {
+                "vary": vary,
+                "controls": controls,
+                "status": "ok",
+                "pair_rank": rank,
+                "matching_tolerances": controls,
+                "n_candidate_pairs": result["n_candidate_pairs"],
+                **match,
+            }
+            rows.append(rec)
+            if rank != 1:
+                continue
+            fig, axes = plt.subplots(2, 2, figsize=(6.2, 6.0))
+            for col, object_id in enumerate([match["low_object_id"], match["high_object_id"]]):
+                item = lookup.loc[object_id].copy()
+                item["object_id"] = object_id
+                views = nucleus_views(item, display_limits=limits)
+                axes[0, col].imshow(views["rgb"])
+                axes[1, col].imshow(views["overlay"])
+                axes[0, col].set_title(f"{object_id}\n{vary}={item[vary]:.3g}", fontsize=8)
+                axes[0, col].axis("off")
+                axes[1, col].axis("off")
+            diffs = ", ".join(f"|Δ{k}|={abs(v):.3g}" for k, v in match["control_differences"].items())
+            fig.suptitle(f"Matched comparison: {display_name(vary)}\n{diffs}")
+            fig.tight_layout()
+            save_fig(fig, FIG / "relationships", f"matched_{vary}")
     out = pd.DataFrame(rows)
     out.to_csv(FIG / "tables" / "matched_pairs.csv", index=False)
     return out
@@ -527,8 +558,16 @@ def main() -> None:
     cluster_figures(table, limits)
     qc_figures(table, limits)
     annotation_guide_figures(table, limits)
+    original_overlap = FIG / "tables" / "atlas_reserved_overlap.json"
+    preserved = FIG / "tables" / "atlas_reserved_overlap_original.json"
+    if original_overlap.exists() and not preserved.exists():
+        preserved.write_text(original_overlap.read_text(encoding="utf-8"), encoding="utf-8")
     overlap = reserved_overlap(set(samples.object_id))
-    (FIG / "tables" / "atlas_reserved_overlap.json").write_text(json.dumps(overlap, indent=2), encoding="utf-8")
+    original_overlap.write_text(json.dumps(overlap, indent=2), encoding="utf-8")
+    exclusion = sorted(evaluation_exclusion_ids())
+    pd.DataFrame({"object_id": exclusion, "reason": "reserved_evaluation_block"}).to_csv(
+        FIG / "tables" / "evaluation_exclusion_ids.csv", index=False
+    )
     print("wrote atlas figures", FIG)
     print("montage nuclei", samples.object_id.nunique(), "rows", len(samples))
     print("reserved overlap", overlap["n_overlap"])

@@ -218,6 +218,8 @@ The demonstrations below change quantization for teaching only. They do not repl
     md("""
 ## 11.10 Matched visual comparisons
 
+A matched pair is accepted only when every control feature differs by no more than the stated tolerance **between the two nuclei**. Being close to the dataset median is not enough. If no pair satisfies the constraints, the table reports `no_valid_pair` and the tolerance is not relaxed.
+
 Matched pairs keep selected control features close while changing one demonstrated feature. Other biological and technical variables are not fully controlled.
 
 ![Matched eccentricity](../figures/11_nuclear_morphology_atlas/previews/matched_eccentricity.png)
@@ -278,32 +280,59 @@ try:
     import ipywidgets as widgets
     from IPython.display import display as ipy_display
     import matplotlib.pyplot as plt
+    import numpy as np
 
+    from he_mini.morphology_atlas import educational_pool
+
+    pool = educational_pool(table)
     roi_w = widgets.Dropdown(options=["ROI_1", "ROI_2"], description="ROI")
     feature_w = widgets.Dropdown(options=[c for c in dictionary.column], description="Feature")
-    object_w = widgets.Text(value="ROI_1_5358", description="object_id")
+    pct_w = widgets.IntRangeSlider(value=[25, 75], min=0, max=100, step=5, description="Percentile")
+    cluster_w = widgets.Dropdown(options=["all"] + [str(int(c)) for c in sorted(pool.leiden_C.dropna().unique())], description="Cluster")
+    n_w = widgets.IntSlider(value=3, min=1, max=6, description="Examples")
+    object_w = widgets.Text(value="", description="object_id")
     crop_w = widgets.FloatSlider(value=30.0, min=20.0, max=90.0, step=5.0, description="crop µm")
     outline_w = widgets.Checkbox(value=True, description="Show boundary")
     out = widgets.Output()
 
-    def _show(_=None):
+    def _filtered():
+        work = pool[pool.roi_id == roi_w.value].copy()
+        if cluster_w.value != "all":
+            work = work[work.leiden_C == int(cluster_w.value)]
+        feature = feature_w.value
+        lo, hi = np.percentile(work[feature].dropna(), list(pct_w.value))
+        return work[(work[feature] >= lo) & (work[feature] <= hi)]
+
+    def _show_rows(rows):
         with out:
             out.clear_output()
-            rec = lookup_object(table, object_w.value.strip())
-            views = nucleus_views(rec, crop_um=float(crop_w.value), show_boundary=outline_w.value, display_limits=limits)
-            fig, axes = plt.subplots(1, 3, figsize=(8.4, 2.8))
-            axes[0].imshow(views["rgb"]); axes[0].set_title("H&E")
-            axes[1].imshow(views["overlay"]); axes[1].set_title("Overlay")
-            axes[2].imshow(views["mask"], cmap="gray"); axes[2].set_title("Mask")
-            for ax in axes:
-                ax.axis("off")
+            if rows.empty:
+                print("No nuclei match the current filters.")
+                return
+            n = min(int(n_w.value), len(rows))
+            fig, axes = plt.subplots(n, 4, figsize=(10.4, 2.5 * n))
+            axes = np.atleast_2d(axes)
+            for i, (_, rec) in enumerate(rows.head(n).iterrows()):
+                views = nucleus_views(rec, crop_um=float(crop_w.value), show_boundary=outline_w.value, display_limits=limits)
+                axes[i, 0].imshow(views["rgb"]); axes[i, 0].set_title(f"{rec.object_id} H&E")
+                axes[i, 1].imshow(views["hematoxylin"], cmap="gray"); axes[i, 1].set_title("Hematoxylin")
+                axes[i, 2].imshow(views["eosin"], cmap="gray"); axes[i, 2].set_title("Eosin")
+                axes[i, 3].imshow(views["mask"], cmap="gray"); axes[i, 3].set_title("Mask")
+                for ax in axes[i]:
+                    ax.axis("off")
             plt.show()
-            print(rec.object_id, "copy this ID for Napari")
-            print(rec[["area_um2", "eccentricity", "hematoxylin_od_mean", "haralick_contrast"]].to_string())
+            print(rows.head(n)[["object_id", feature_w.value, "area_um2", "eccentricity"]].to_string(index=False))
 
-    button = widgets.Button(description="Show nucleus")
+    def _show(_=None):
+        if object_w.value.strip():
+            rec = lookup_object(table, object_w.value.strip())
+            _show_rows(pd.DataFrame([rec]))
+            return
+        _show_rows(_filtered().sample(n=min(int(n_w.value), max(len(_filtered()), 1)), random_state=None) if len(_filtered()) else _filtered())
+
+    button = widgets.Button(description="Show examples")
     button.on_click(_show)
-    ipy_display(widgets.VBox([roi_w, feature_w, object_w, crop_w, outline_w, button, out]))
+    ipy_display(widgets.VBox([roi_w, feature_w, pct_w, cluster_w, n_w, object_w, crop_w, outline_w, button, out]))
 except Exception as exc:
     print("Interactive explorer unavailable:", type(exc).__name__, exc)
     print("Use the static figures above. The notebook remains usable without widgets.")
@@ -319,38 +348,71 @@ try:
     from IPython.display import display as ipy_display
     import matplotlib.pyplot as plt
 
-    state = {"row": table[table.eligible].sample(1, random_state=42).iloc[0]}
+    from he_mini.morphology_atlas import educational_pool
+
+    practice = educational_pool(table)
+    state = {"row": practice.sample(1, random_state=42).iloc[0]}
     out = widgets.Output()
     size_w = widgets.Dropdown(options=["small", "medium", "large"], description="Size")
     shape_w = widgets.Dropdown(options=["round", "oval", "elongated", "irregular"], description="Shape")
     dark_w = widgets.Dropdown(options=["light", "intermediate", "dark"], description="Stain")
     texture_w = widgets.Dropdown(options=["uniform", "intermediate", "heterogeneous"], description="Texture")
+    outline_w = widgets.Checkbox(value=True, description="Show boundary")
+
+    def _pct(feature, value):
+        return 100.0 * float((practice[feature] <= value).mean())
+
+    def _category(feature, value, labels):
+        pct = _pct(feature, value)
+        if pct < 33:
+            return labels[0], pct
+        if pct < 67:
+            return labels[1], pct
+        return labels[2], pct
 
     def _draw(reveal=False):
         with out:
             out.clear_output()
             rec = state["row"]
-            views = nucleus_views(rec, display_limits=limits)
-            plt.imshow(views["rgb"])
+            views = nucleus_views(rec, show_boundary=outline_w.value, display_limits=limits)
+            plt.imshow(views["overlay"] if outline_w.value else views["rgb"])
+            plt.title(f"Target {rec.object_id}")
             plt.axis("off")
             plt.show()
             if reveal:
-                print(rec.object_id)
-                for feature in ["area_um2", "eccentricity", "hematoxylin_od_mean", "haralick_entropy"]:
-                    value = float(rec[feature])
-                    pct = 100.0 * float((table.loc[table.eligible, feature] <= value).mean())
-                    print(f"{feature}: {value:.4g}  approximate percentile {pct:.1f}")
-                print("These percentiles describe the dataset. They are not biological grades.")
+                size_cat, size_pct = _category("area_um2", float(rec.area_um2), ["small", "medium", "large"])
+                stain_cat, stain_pct = _category("hematoxylin_od_mean", float(rec.hematoxylin_od_mean), ["light", "intermediate", "dark"])
+                tex_cat, tex_pct = _category("haralick_entropy", float(rec.haralick_entropy), ["uniform", "intermediate", "heterogeneous"])
+                if rec.solidity < 0.90:
+                    shape_cat = "irregular"
+                elif rec.eccentricity < 0.60:
+                    shape_cat = "round"
+                elif rec.eccentricity < 0.80:
+                    shape_cat = "oval"
+                else:
+                    shape_cat = "elongated"
+                print("Educational thresholds only: size/stain/texture use dataset tertiles; shape uses eccentricity 0.60/0.80 and solidity 0.90.")
+                print(f"Size: you chose {size_w.value}; measurement category {size_cat}; area {rec.area_um2:.3g} µm²; percentile {size_pct:.1f}")
+                print(f"Shape: you chose {shape_w.value}; measurement category {shape_cat}; eccentricity {rec.eccentricity:.3f}; solidity {rec.solidity:.3f}")
+                print(f"Stain: you chose {dark_w.value}; measurement category {stain_cat}; hematoxylin OD {rec.hematoxylin_od_mean:.3g}; percentile {stain_pct:.1f}")
+                print(f"Texture: you chose {texture_w.value}; measurement category {tex_cat}; entropy {rec.haralick_entropy:.3g}; percentile {tex_pct:.1f}")
+                print("These categories help you compare a visual impression with a measurement. They are not validated biological classes.")
 
     def _next(_=None):
-        state["row"] = table[table.eligible].sample(1).iloc[0]
+        size_w.index = 0
+        shape_w.index = 0
+        dark_w.index = 0
+        texture_w.index = 0
+        outline_w.value = True
+        state["row"] = practice.sample(1).iloc[0]
         _draw(False)
 
     reveal = widgets.Button(description="Reveal measurements")
     nxt = widgets.Button(description="Next example")
     reveal.on_click(lambda _: _draw(True))
     nxt.on_click(_next)
-    ipy_display(widgets.VBox([size_w, shape_w, dark_w, texture_w, reveal, nxt, out]))
+    outline_w.observe(lambda _: _draw(False), names="value")
+    ipy_display(widgets.VBox([size_w, shape_w, dark_w, texture_w, outline_w, reveal, nxt, out]))
     _draw(False)
 except Exception as exc:
     print("Self-assessment widgets unavailable:", type(exc).__name__, exc)
