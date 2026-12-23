@@ -35,13 +35,14 @@ This notebook asks why a separated hematoxylin-and-eosin input produced larger C
 6. [Representative examples](#12.6-representative-examples)
 7. [Blood-rich field](#12.7-blood-rich-field)
 8. [Conclusions](#12.8-conclusions)
+9. [Interactive comparison viewer](#12.9-interactive-comparison-viewer)
 """),
     md("""
 ## 12.1 Input representations
 
 **Question.** What image does Cellpose actually receive?
 
-An H&E image is stored as **RGB** channels: red, green, and blue intensities. Those channels do not correspond one-to-one with stains. Hematoxylin and eosin both affect all three RGB values.
+The original RGB image already contains both hematoxylin and eosin information. An H&E image is stored as **RGB** channels: red, green, and blue intensities. Those channels do not correspond one-to-one with stains. Hematoxylin and eosin both affect all three RGB values. Color deconvolution changes how that information is represented and presented to Cellpose. It does not add a stain that was absent from the RGB field.
 
 **Optical density** is a logarithmic transform of transmitted intensity. **Color deconvolution** uses the Ruifrok-Johnston stain vectors to estimate hematoxylin optical density, eosin optical density, and a residual component. This changes the representation of information already present in the RGB image. It does not create new biological information.
 
@@ -109,6 +110,8 @@ display(pd.read_csv(FIG / "tables/four_experiment_summary_excluding_rbc_field.cs
     md("""
 Pooled median diameters were A 4.05 µm, B 4.08 µm, C 5.55 µm, and D 4.24 µm. The corresponding medians of field-level median diameters were 4.27, 4.18, 5.62, and 4.26 µm. Total object counts were 4495, 5211, 6182, and 5367.
 
+After excluding the blood-rich field `r1_sparse_rbc`, pooled median diameters were A 4.04 µm, B 4.07 µm, C 5.61 µm, and D 4.24 µm. Totals were 4412, 4852, 5768, and 5000. The C size increase remains after that exclusion.
+
 **A versus B.** RGB and repeated hematoxylin produced similar sizes. Hematoxylin detected more objects.
 
 **B versus D.** Repeating hematoxylin across three channels changed the result only modestly. D was slightly larger than B.
@@ -130,7 +133,7 @@ These statements describe the measured masks. Larger masks are not automatically
 
 Look at whether the C curve is shifted relative to A, B, and D, and whether that shift appears in every field.
 
-**Observed.** A, B, and D overlap near 4 µm. C is shifted toward larger diameters in every field. Excluding the blood-rich field did not remove the C size increase.
+**Observed.** A, B, and D overlap near 4 µm. C is shifted toward larger diameters in every field. Excluding the blood-rich field did not remove the C size increase: the pooled C median remained 5.61 µm.
 
 **Conclude.** The larger C masks are not explained by hematoxylin channel duplication alone.
 
@@ -143,22 +146,49 @@ Look at whether the C curve is shifted relative to A, B, and D, and whether that
 
 Matching uses a sparse overlap table and one-to-one Hungarian assignment on IoU. Pairs below the IoU threshold are excluded during assignment. Splits, merges, and unmatched objects remain in the event files. Equivalent radial expansion is `(diameter C - diameter A) / 2`. It is a geometric summary, not evidence of uniform expansion.
 
-A high IoU threshold can hide containment when C is much larger than A. At IoU 0.50, only about 45% of A objects remained matched to C. Containment candidates with at least 50% of A inside C were therefore also recorded, and ambiguous relationships were labeled separately.
+**IoU versus containment.** Intersection over union, or IoU, is the shared area divided by the combined area. Containment is the shared area divided by the smaller mask. If two masks are identical, both values are 1. If a larger mask completely contains a smaller mask, containment stays 1 while IoU falls because the extra area increases the union. That is why a high IoU threshold can hide containment when C is much larger than A.
+
+![IoU and containment](../figures/12_nuclear_vs_whole_cell/previews/iou_containment_illustration.png)
+
+| Case | IoU | A contained in B | B contained in A |
+|---|---|---|---|
+| Identical masks | 1.00 | 1.00 | 1.00 |
+| Larger mask contains smaller mask | 0.25 | 1.00 | 0.25 |
+| Partial overlap | 0.38 | 0.56 | 0.56 |
+| No overlap | 0.00 | 0.00 | 0.00 |
+
+Containment is useful here because the question is whether the RGB nuclear mask sits inside the larger C mask. IoU remains useful as a strict one-to-one matching rule.
+
+At IoU 0.50, the **median field-level** matching percentage was 44.5%, while the **pooled object-level** percentage was 38.8% (1,743 of 4,495 Experiment A objects). At IoU 0.30, 93.4% of Experiment A objects were matched in the pooled calculation, and the median field-level percentage was 92.4%. After excluding the blood-rich field, the IoU 0.50 pooled percentage was 38.1% (1,683 of 4,412), and the median of the remaining five fields was 40.8%.
+
+Containment candidates with at least 50% of A inside C were therefore also recorded, and ambiguous relationships were labeled separately.
 """),
     code("""
+iou = pd.read_csv(FIG / "tables/four_experiment_iou_sensitivity.csv")
+ac = iou[iou.pair == "A_vs_C"]
+rows = []
+for min_iou, sub in ac.groupby("min_iou"):
+    rows.append({
+        "min_iou": min_iou,
+        "median_field_pct": sub.pct_left_retained.median(),
+        "pooled_pct": 100 * sub.n_matches.sum() / sub.n_left.sum(),
+        "n_matches": int(sub.n_matches.sum()),
+        "n_A_objects": int(sub.n_left.sum()),
+    })
+display(pd.DataFrame(rows).round(2))
+display(ac[ac.min_iou == 0.50][["field", "n_left", "n_matches", "pct_left_retained"]].round(2))
 display(pd.read_csv(FIG / "tables/containment_summary.csv").round(3))
-display(pd.read_csv(FIG / "tables/four_experiment_iou_sensitivity.csv").groupby(["pair", "min_iou"])[["n_matches", "pct_left_retained", "n_splits", "n_merges"]].median().round(2))
 contain = pd.read_csv(FIG / "tables/containment_candidates.csv")
 display(contain[contain.pair == "A_vs_C"].relationship.value_counts())
 """),
     md("""
-Among A-C matches at IoU 0.50, the median fraction of A contained in C was 1.00. 95% of those A masks had at least 90% of their area inside C, and 91% had at least 95% inside. Median additional area was 10.6 µm², and median equivalent radial expansion was 0.68 µm. D versus C showed the same pattern.
+Among A-C matches at IoU 0.50, the median fraction of A contained in C was 1.00. 95% of those A masks had at least 90% of their area inside C, and 91% had at least 95% inside. Median additional area was 10.6 µm², and median equivalent radial expansion was 0.68 µm. D versus C showed the same pattern. These containment values describe the accepted IoU matches, not every A object.
 
 **Observed.** Where a one-to-one match was accepted, A usually sat inside a larger C mask.
 
 **Conclude.** Experiment C generally expanded around the RGB nuclear profile rather than replacing it with an unrelated object.
 
-**Uncertain.** IoU 0.50 kept fewer than half of A objects. Containment among unmatched or merged objects needs separate review. About 15% of matched C masks also overlapped another A nucleus.
+**Uncertain.** IoU 0.50 kept 38.8% of A objects in the pooled calculation and a median of 44.5% within fields. Containment among unmatched or merged objects needs separate review. About 15% of matched C masks also overlapped another A nucleus.
 """),
     md("""
 ## 12.5 Shared and additional pixels
@@ -241,6 +271,7 @@ Direct measurements:
 3. Among IoU 0.50 A-C matches, RGB masks are generally contained in C. Median containment is 100%, and median extra area is 10.6 µm².
 4. Additional C pixels have lower hematoxylin and higher eosin than the shared nuclear region.
 5. Hematoxylin-containing inputs B, C, and D all over-detect in the blood-rich lumen. RGB does not.
+6. Excluding `r1_sparse_rbc` does not remove the C size increase or the low IoU 0.50 matching rate.
 
 Visual observations:
 
@@ -261,6 +292,33 @@ Unresolved questions:
 Experiment C is **not** a validated whole-cell segmentation method. The reference segmentation for this mini-thesis remains the original RGB Cellpose-SAM masks.
 
 For CellDIVE, DAPI-based nuclear masks and H&E RGB nuclear masks are closer in meaning than either is to Experiment C. Compare population distributions in physical units and similar tissue regions. Do not assume nucleus-to-nucleus correspondence, and do not treat larger H&E masks as whole-cell measurements.
+"""),
+    md("""
+## 12.9 Interactive comparison viewer
+
+Use Napari to inspect the same six fields without rerunning Cellpose.
+
+```bash
+conda activate napari-env
+python scripts/launch_napari.py --segmentation-compare
+python scripts/launch_napari.py --segmentation-compare --field r2_mixed_nuclei
+```
+
+The default view shows the original H&E image with cyan Experiment A boundaries and magenta Experiment C boundaries. Other image, mask, and comparison layers can be turned on from the layer list or the comparison dock. Display-only hematoxylin and eosin maps are contrast-adjusted for viewing. The Experiment B, C, and D Cellpose-input layers are the arrays the model received.
+
+Click a nucleus to inspect A-D measurements. Missing matches are shown as N/A. An IoU match is a strict one-to-one correspondence. A containment candidate can still be listed when IoU is below 0.50. If more than one candidate exists, the inspector marks the match as ambiguous.
+
+**Visual review checklist**
+
+- Small, dark, round nuclei: does A follow the dark nuclear profile, and does C add a thin rim or a large extra region?
+- Larger, lighter nuclei: is the RGB mask missing pale nuclear material, or is C extending into surrounding tissue?
+- Elongated stromal-like nuclei: does either mask follow the long axis, or does it spill sideways?
+- Densely packed nuclei: does one C mask cover two A nuclei?
+- Blood vessels and red blood cells: do B, C, or D outline objects in the lumen that RGB leaves unsegmented?
+- Tissue folds: are extra objects or merged masks concentrated in the dark fold?
+- Abundant eosin staining: do extra C pixels follow pink tissue that may be cytoplasm, stroma, or a neighbor?
+
+Routine H&E does not reliably show cell membranes. A larger mask can include cytoplasm, extracellular matrix, neighboring nuclei, red cells, or a segmentation artifact. Experiment C is not validated whole-cell segmentation. Review notes in the viewer are exploratory QC records and are not Random Forest labels.
 """),
 ]
 

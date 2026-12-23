@@ -23,7 +23,10 @@ python scripts/launch_napari.py --roi ROI_1
 python scripts/launch_napari.py --roi ROI_2 --experiment C
 python scripts/launch_napari.py --both --experiment C
 python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --segmentation-compare --field r2_mixed_nuclei
 ```
+
+Segmentation comparison mode is documented in [segmentation_comparison_viewer.md](segmentation_comparison_viewer.md). It stays separate from Leiden exploration and formal annotation.
 
 `--both` opens the two ROIs in separate windows. The ROIs are not concatenated.
 

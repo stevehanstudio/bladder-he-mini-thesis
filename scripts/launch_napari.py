@@ -137,7 +137,23 @@ def main() -> None:
         choices=["pilot_random", "supplemental_review", "repeat_blinded", "roi_all"],
     )
     parser.add_argument("--review-pass", type=int, default=None, help="Independent annotation pass. Repeat blinded review defaults to pass 2.")
+    parser.add_argument("--segmentation-compare", action="store_true", help="Open Notebook 12 segmentation comparison mode")
+    parser.add_argument("--field", default="r2_mixed_nuclei", help="Comparison field ID")
     args = parser.parse_args()
+    if args.segmentation_compare:
+        from he_mini.napari_segmentation_compare import check_compare, launch_compare
+        from he_mini.segmentation_compare import FIELDS
+
+        if args.field not in FIELDS:
+            raise SystemExit(f"Unknown field {args.field}. Choose one of {FIELDS}")
+        if args.check:
+            result = check_compare(args.field)
+            print(result)
+            if result["missing_layers"] or result["failures"] or not result["aligned"] or not result["scale_ok"]:
+                raise SystemExit(1)
+            return
+        launch_compare(args.field)
+        return
     if args.check:
         rois = ["ROI_1", "ROI_2"] if args.both else [args.roi]
         total_tested = 0

@@ -2,6 +2,8 @@
 
 This document is a plan. The final Random Forest models are not trained in the current iteration.
 
+The recommended annotation order is in [rf_annotation_recommendation.md](rf_annotation_recommendation.md). Prefer nuclear morphology classes for the first model. Do not treat putative cell-type names as confirmed biology.
+
 ## Target
 
 The planned classification target is manually annotated nuclear morphology, not Leiden cluster ID and not a pathologist-confirmed cell type.

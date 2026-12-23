@@ -16,23 +16,43 @@ ROI 1 contains vessels, densely packed small dark nuclei, and larger surrounding
 
 ## Project roadmap
 
-01. Resolution comparison — complete
-02. Stain comparison — complete
-03. Nuclear segmentation — complete
-04. Feature extraction — complete
-05. PCA, UMAP and Leiden clustering — complete
-06. Cluster interpretation — complete
-07. Stability and validation — complete
-08. Leiden resolution analysis — complete
-09. Cluster separation and overlap — complete
-10. Manual annotation and quality control — complete
-11. Nuclear morphology atlas — complete
-12. Nuclear versus whole-cell segmentation — this iteration
-13. Random Forest classification — planned
-14. Spatial analysis — planned
-15. Integrated findings and conclusions — planned
-Simplified Google Colab submission notebook — planned
-Final Word mini-thesis — planned
+These categories are provisional. The final mini-thesis will contain a selected subset of the completed analyses.
+
+### Core mini-thesis workflow
+
+- H&E image selection — complete
+- ROI selection — complete
+- Cellpose segmentation — complete
+- Nuclear feature extraction — complete
+- Exploratory data analysis — complete
+- Manual annotation — planned
+- Random Forest classification — planned
+- Classification visualization — planned
+- Selected spatial analysis — planned
+- Interpretation and limitations — planned
+
+### Supporting exploratory analyses
+
+- Resolution comparison — complete
+- RGB versus separated H&E segmentation — complete
+- Leiden clustering — complete
+- UMAP — complete
+- Cluster stability — complete
+- Nuclear morphology atlas — complete
+- Texture sensitivity analysis — complete
+- Interactive Napari exploration — complete, including segmentation comparison
+
+### Future research
+
+- CellDIVE comparison
+- H&E and CellDIVE registration
+- Protein-marker-assisted cell classification
+- Whole-cell segmentation
+- Additional tissue specimens
+- Pathologist validation
+
+Simplified Google Colab submission notebook — not started
+Final Word mini-thesis — not started
 
 ## Completed notebooks
 
@@ -121,6 +141,7 @@ conda activate napari-env
 python scripts/launch_napari.py --roi ROI_1 --experiment C
 python scripts/launch_napari.py --both --check
 python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --segmentation-compare --field r2_mixed_nuclei
 ```
 
 The Napari layer list includes the tissue mask, yellow and black nuclear outlines, and one colored channel per Leiden cluster. Mouse selection uses the segmentation layer transform.
@@ -129,7 +150,7 @@ The **Nuclear Feature Explorer** dock colors nuclei by a continuous measurement 
 
 Blinded annotation hides Leiden labels, UMAP cluster identities, and calculated morphology measurements. See [docs/manual_nuclear_annotation.md](docs/manual_nuclear_annotation.md).
 
-See [docs/napari_viewer.md](docs/napari_viewer.md), [docs/data_model.md](docs/data_model.md), [docs/glossary.md](docs/glossary.md), [docs/references.md](docs/references.md), [docs/random_forest_analysis_plan.md](docs/random_forest_analysis_plan.md), and [docs/nuclear_morphology_reference.md](docs/nuclear_morphology_reference.md).
+See [docs/napari_viewer.md](docs/napari_viewer.md), [docs/segmentation_comparison_viewer.md](docs/segmentation_comparison_viewer.md), [docs/data_model.md](docs/data_model.md), [docs/glossary.md](docs/glossary.md), [docs/references.md](docs/references.md), [docs/random_forest_analysis_plan.md](docs/random_forest_analysis_plan.md), [docs/rf_annotation_recommendation.md](docs/rf_annotation_recommendation.md), and [docs/nuclear_morphology_reference.md](docs/nuclear_morphology_reference.md).
 
 ## Limitations
 
