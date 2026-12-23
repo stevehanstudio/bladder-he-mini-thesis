@@ -1342,6 +1342,7 @@ def build_viewer(
     show: bool = True,
     annotate: bool = False,
     sample_set: str = "pilot_random",
+    review_pass: int | None = None,
 ):
     napari = _require_napari()
     bundle = load_roi_bundle(roi_id)
@@ -1372,7 +1373,12 @@ def build_viewer(
         try:
             from he_mini.napari_annotation import AnnotationDock
 
-            annotation = AnnotationDock(session, sample_set=sample_set, blinded=True)
+            annotation = AnnotationDock(
+                session,
+                sample_set=sample_set,
+                blinded=True,
+                review_pass=review_pass,
+            )
             viewer.window.add_dock_widget(
                 scrollable_dock(annotation.widget, min_width=340, min_height=240),
                 name="Manual annotation",
@@ -1403,16 +1409,31 @@ def launch(
     both: bool = False,
     annotate: bool = False,
     sample_set: str = "pilot_random",
+    review_pass: int | None = None,
 ):
     napari = _require_napari()
     if both:
         viewers = [
-            build_viewer(roi, experiment=experiment, show=True, annotate=annotate, sample_set=sample_set)
+            build_viewer(
+                roi,
+                experiment=experiment,
+                show=True,
+                annotate=annotate,
+                sample_set=sample_set,
+                review_pass=review_pass,
+            )
             for roi in ("ROI_1", "ROI_2")
         ]
         napari.run()
         return viewers
-    viewer = build_viewer(roi_id, experiment=experiment, show=True, annotate=annotate, sample_set=sample_set)
+    viewer = build_viewer(
+        roi_id,
+        experiment=experiment,
+        show=True,
+        annotate=annotate,
+        sample_set=sample_set,
+        review_pass=review_pass,
+    )
     napari.run()
     return viewer
 

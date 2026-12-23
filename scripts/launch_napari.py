@@ -131,7 +131,12 @@ def main() -> None:
     parser.add_argument("--both", action="store_true", help="Open ROI_1 and ROI_2 in separate windows")
     parser.add_argument("--check", action="store_true", help="Validate data mapping without a long GUI session")
     parser.add_argument("--annotate", action="store_true", help="Open blinded manual nuclear annotation mode")
-    parser.add_argument("--sample-set", default="pilot_random", choices=["pilot_random", "supplemental_review", "repeat_blinded"])
+    parser.add_argument(
+        "--sample-set",
+        default="pilot_random",
+        choices=["pilot_random", "supplemental_review", "repeat_blinded", "roi_all"],
+    )
+    parser.add_argument("--review-pass", type=int, default=None, help="Independent annotation pass. Repeat blinded review defaults to pass 2.")
     args = parser.parse_args()
     if args.check:
         rois = ["ROI_1", "ROI_2"] if args.both else [args.roi]
@@ -152,6 +157,7 @@ def main() -> None:
         both=args.both,
         annotate=args.annotate,
         sample_set=args.sample_set,
+        review_pass=args.review_pass,
     )
 
 

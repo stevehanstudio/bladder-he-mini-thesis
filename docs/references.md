@@ -13,3 +13,6 @@ These sources match the methods used in the notebooks. URLs and DOIs were checke
 9. Rousseeuw, P. J. Silhouettes: a graphical aid to the interpretation and validation of cluster analysis. *Journal of Computational and Applied Mathematics* 20, 53–65 (1987). https://doi.org/10.1016/0377-0427(87)90125-7
 10. napari contributors. napari: a multi-dimensional image viewer for Python. Zenodo. https://doi.org/10.5281/zenodo.3555620
 11. napari stable documentation, including layer transforms and world coordinates. https://napari.org/stable/
+12. scikit-image `regionprops` documentation. https://scikit-image.org/docs/stable/api/skimage.measure.html
+13. Coelho, L. P. Mahotas: Open source software for scriptable computer vision. *Journal of Open Research Software* 1, e3 (2013). https://doi.org/10.5334/jors.ac
+14. van der Walt, S. et al. scikit-image: image processing in Python. *PeerJ* 2, e453 (2014). https://doi.org/10.7717/peerj.453

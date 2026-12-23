@@ -1,0 +1,31 @@
+category,object_id,roi_id,label,review_status,visual_cue
+edge_truncated,ROI_1_1,ROI_1,1,unreviewed_candidate,Mask touches the ROI border
+edge_truncated,ROI_1_2,ROI_1,2,unreviewed_candidate,Mask touches the ROI border
+edge_truncated,ROI_1_3,ROI_1,3,unreviewed_candidate,Mask touches the ROI border
+edge_truncated,ROI_1_4,ROI_1,4,unreviewed_candidate,Mask touches the ROI border
+edge_truncated,ROI_1_180,ROI_1,180,unreviewed_candidate,Mask touches the ROI border
+edge_truncated,ROI_1_1181,ROI_1,1181,unreviewed_candidate,Mask touches the ROI border
+low_solidity_candidate,ROI_2_10925,ROI_2,10925,unreviewed_candidate,Concave or irregular outline
+low_solidity_candidate,ROI_1_445,ROI_1,445,unreviewed_candidate,Concave or irregular outline
+low_solidity_candidate,ROI_1_1428,ROI_1,1428,unreviewed_candidate,Concave or irregular outline
+low_solidity_candidate,ROI_2_10364,ROI_2,10364,unreviewed_candidate,Concave or irregular outline
+low_solidity_candidate,ROI_2_8643,ROI_2,8643,unreviewed_candidate,Concave or irregular outline
+low_solidity_candidate,ROI_2_6428,ROI_2,6428,unreviewed_candidate,Concave or irregular outline
+very_small_candidate,ROI_1_266,ROI_1,266,unreviewed_candidate,Very small mask
+very_small_candidate,ROI_1_1557,ROI_1,1557,unreviewed_candidate,Very small mask
+very_small_candidate,ROI_1_2330,ROI_1,2330,unreviewed_candidate,Very small mask
+very_small_candidate,ROI_1_2440,ROI_1,2440,unreviewed_candidate,Very small mask
+very_small_candidate,ROI_1_3489,ROI_1,3489,unreviewed_candidate,Very small mask
+very_small_candidate,ROI_1_3778,ROI_1,3778,unreviewed_candidate,Very small mask
+very_large_candidate,ROI_2_154,ROI_2,154,unreviewed_candidate,Very large mask
+very_large_candidate,ROI_1_203,ROI_1,203,unreviewed_candidate,Very large mask
+very_large_candidate,ROI_1_2225,ROI_1,2225,unreviewed_candidate,Very large mask
+very_large_candidate,ROI_2_407,ROI_2,407,unreviewed_candidate,Very large mask
+very_large_candidate,ROI_2_18,ROI_2,18,unreviewed_candidate,Very large mask
+very_large_candidate,ROI_1_562,ROI_1,562,unreviewed_candidate,Very large mask
+high_eccentricity_candidate,ROI_2_10049,ROI_2,10049,unreviewed_candidate,Highly elongated outline
+high_eccentricity_candidate,ROI_1_203,ROI_1,203,unreviewed_candidate,Highly elongated outline
+high_eccentricity_candidate,ROI_1_41,ROI_1,41,unreviewed_candidate,Highly elongated outline
+high_eccentricity_candidate,ROI_1_114,ROI_1,114,unreviewed_candidate,Highly elongated outline
+high_eccentricity_candidate,ROI_1_717,ROI_1,717,unreviewed_candidate,Highly elongated outline
+high_eccentricity_candidate,ROI_2_896,ROI_2,896,unreviewed_candidate,Highly elongated outline

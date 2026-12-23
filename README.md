@@ -24,11 +24,12 @@ ROI 1 contains vessels, densely packed small dark nuclei, and larger surrounding
 06. Cluster interpretation — complete
 07. Stability and validation — complete
 08. Leiden resolution analysis — complete
-09. Cluster separation and overlap — this iteration
-10. Manual annotation and quality control — this iteration
-11. Random Forest classification — planned
-12. Spatial analysis — planned
-13. Integrated findings and conclusions — planned
+09. Cluster separation and overlap — complete
+10. Manual annotation and quality control — complete
+11. Nuclear morphology atlas — this iteration
+12. Random Forest classification — planned
+13. Spatial analysis — planned
+14. Integrated findings and conclusions — planned
 Simplified Google Colab submission notebook — planned
 Final Word mini-thesis — planned
 
@@ -44,6 +45,7 @@ Final Word mini-thesis — planned
 - [08_leiden_resolution_analysis.ipynb](notebooks/08_leiden_resolution_analysis.ipynb)
 - [09_cluster_separation_and_overlap.ipynb](notebooks/09_cluster_separation_and_overlap.ipynb)
 - [10_manual_annotation_and_quality_control.ipynb](notebooks/10_manual_annotation_and_quality_control.ipynb)
+- [11_nuclear_morphology_atlas.ipynb](notebooks/11_nuclear_morphology_atlas.ipynb)
 
 ## Current observations
 
@@ -125,7 +127,7 @@ The **Nuclear Feature Explorer** dock colors nuclei by a continuous measurement 
 
 Blinded annotation hides Leiden labels, UMAP cluster identities, and calculated morphology measurements. See [docs/manual_nuclear_annotation.md](docs/manual_nuclear_annotation.md).
 
-See [docs/napari_viewer.md](docs/napari_viewer.md), [docs/data_model.md](docs/data_model.md), [docs/glossary.md](docs/glossary.md), [docs/references.md](docs/references.md), and [docs/random_forest_analysis_plan.md](docs/random_forest_analysis_plan.md).
+See [docs/napari_viewer.md](docs/napari_viewer.md), [docs/data_model.md](docs/data_model.md), [docs/glossary.md](docs/glossary.md), [docs/references.md](docs/references.md), [docs/random_forest_analysis_plan.md](docs/random_forest_analysis_plan.md), and [docs/nuclear_morphology_reference.md](docs/nuclear_morphology_reference.md).
 
 ## Limitations
 

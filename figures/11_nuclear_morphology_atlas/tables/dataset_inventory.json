@@ -1,0 +1,17 @@
+{
+  "n_rois": 2,
+  "image_shape": [
+    4096,
+    4096
+  ],
+  "mpp_um": 0.263012,
+  "roi_width_um": 1077.297152,
+  "n_segmented": 21679,
+  "n_eligible": 21613,
+  "n_excluded": 66,
+  "n_morphology_features": 12,
+  "n_staining_features": 8,
+  "n_texture_features": 13,
+  "crop_um": 30.0,
+  "seed": 42
+}

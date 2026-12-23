@@ -17,7 +17,10 @@ The pilot queue contains 50 spatially distributed nuclei from each ROI. The supp
 conda activate napari-env
 python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
 python scripts/launch_napari.py --roi ROI_2 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set repeat_blinded --review-pass 2
 ```
+
+If the requested queue is missing, the annotation dock shows an error and does not silently open the entire ROI. Use `--sample-set roi_all` only when you intentionally want full-ROI review.
 
 Blinded mode hides Leiden colors, UMAP cluster identities, and calculated morphology measurements. Uncheck **Blinded review mode** only after the annotation decision if you want to inspect those exploratory views.
 
@@ -25,7 +28,7 @@ Blinded mode hides Leiden colors, UMAP cluster identities, and calculated morpho
 
 Annotations are written to `results/annotations/nuclear_morphology/annotations_current.csv`. Revision history is appended to `annotations_history.jsonl`. Session position is stored in `session_state.json`. These files stay local.
 
-Each record stores `object_id`, `roi_id`, segmentation label, morphology annotation, segmentation QC, optional confidence, reviewer identifier, timestamp, notes, and protocol version.
+Each record stores `object_id`, `roi_id`, segmentation label, morphology annotation, segmentation QC, optional confidence, optional shape/size/stain attributes, reviewer identifier, timestamp, notes, protocol version, and review pass. A repeated blinded pass does not display the first-pass answers.
 
 ## After review
 

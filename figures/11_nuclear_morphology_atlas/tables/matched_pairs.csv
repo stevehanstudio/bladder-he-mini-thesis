@@ -1,0 +1,8 @@
+vary,controls,low_object_id,high_object_id,low_value,high_value,control_differences
+eccentricity,"{'area_um2': 1.5, 'hematoxylin_od_mean': 0.008}",ROI_2_1889,ROI_1_5858,0.1288846143912079,0.9600684463121412,"{'area_um2': -1.3835062428800011, 'hematoxylin_od_mean': -0.000934140561288703}"
+hematoxylin_od_mean,"{'area_um2': 1.5, 'eccentricity': 0.08}",ROI_1_7179,ROI_2_2814,0.0166139895723276,0.0893025757291475,"{'area_um2': -2.7670124857600022, 'eccentricity': 0.08827035817041351}"
+haralick_contrast,"{'area_um2': 1.5, 'hematoxylin_od_mean': 0.008}",ROI_2_10583,ROI_1_7248,2.372653780328199,26.16400435921394,"{'area_um2': 0.7609284335840005, 'hematoxylin_od_mean': 0.014063245161295104}"
+haralick_entropy,"{'area_um2': 1.5, 'grayscale_mean': 0.04}",ROI_1_8108,ROI_2_4521,5.41127909776941,7.642596457142061,"{'area_um2': 0.20752593643200257, 'grayscale_mean': 0.05389709902430406}"
+solidity,{'eccentricity': 0.08},ROI_1_1711,ROI_2_5012,0.76875,0.9901960784313726,{'eccentricity': -0.01761144061591613}
+perimeter_um,{'area_um2': 1.2},ROI_1_3668,ROI_2_10910,12.477931211948322,19.34913476280001,{'area_um2': 0.8301037457280032}
+grayscale_std,{'grayscale_mean': 0.03},ROI_2_9299,ROI_2_7163,0.0243793533322769,0.1120875396128835,{'grayscale_mean': -0.011102303641456479}

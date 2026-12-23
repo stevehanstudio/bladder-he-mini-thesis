@@ -19,18 +19,33 @@ from he_mini.annotation import (
     PROTOCOL_VERSION,
     SEGMENTATION_QC,
     SEGMENTATION_QC_LABELS,
-    annotation_root,
+    SHAPE_ATTRIBUTES,
+    SIZE_ATTRIBUTES,
+    STAIN_ATTRIBUTES,
+    MissingAnnotationQueue,
+    load_annotation_queue,
     load_current_annotations,
-    load_session_state,
+    load_session_for,
+    lookup_annotation,
+    restore_annotation,
     save_annotation,
     save_session_state,
+    should_reveal_previous_answers,
 )
-from he_mini.napari_viewer import crop_nucleus_views, lookup_nucleus
+from he_mini.napari_viewer import crop_nucleus_views
 from he_mini.paths import project_root
+
+UNSELECTED = ""
 
 
 class AnnotationDock:
-    def __init__(self, session, sample_set: str = "pilot_random", blinded: bool = True):
+    def __init__(
+        self,
+        session,
+        sample_set: str = "pilot_random",
+        blinded: bool = True,
+        review_pass: int | None = None,
+    ):
         from qtpy.QtCore import Qt
         from qtpy.QtWidgets import (
             QComboBox,
@@ -50,7 +65,9 @@ class AnnotationDock:
         self.root = Path(self.bundle.get("root") or project_root())
         self.sample_set = sample_set
         self.blinded = blinded
+        self.review_pass = int(review_pass if review_pass is not None else (2 if sample_set == "repeat_blinded" else 1))
         self.history_stack: list[dict] = []
+        self.queue_error = ""
         self.queue = self._load_queue()
         self.index = 0
         self.widget = QWidget()
@@ -64,13 +81,25 @@ class AnnotationDock:
         self.blind_box = QCheckBox("Blinded review mode")
         self.blind_box.setChecked(blinded)
         self.morphology = QComboBox()
+        self.morphology.addItem("Select morphology", UNSELECTED)
         for key in MORPHOLOGY_CATEGORIES:
             self.morphology.addItem(MORPHOLOGY_LABELS[key], key)
         self.qc = QComboBox()
+        self.qc.addItem("Select segmentation QC", UNSELECTED)
         for key in SEGMENTATION_QC:
             self.qc.addItem(SEGMENTATION_QC_LABELS[key], key)
         self.confidence = QComboBox()
-        self.confidence.addItems([""] + CONFIDENCE_LEVELS)
+        self.confidence.addItem("Optional confidence", UNSELECTED)
+        self.confidence.addItems(CONFIDENCE_LEVELS)
+        self.shape_attr = QComboBox()
+        self.shape_attr.addItem("Optional shape", UNSELECTED)
+        self.shape_attr.addItems(SHAPE_ATTRIBUTES)
+        self.size_attr = QComboBox()
+        self.size_attr.addItem("Optional relative size", UNSELECTED)
+        self.size_attr.addItems(SIZE_ATTRIBUTES)
+        self.stain_attr = QComboBox()
+        self.stain_attr.addItem("Optional staining", UNSELECTED)
+        self.stain_attr.addItems(STAIN_ATTRIBUTES)
         self.reviewer = QLineEdit("reviewer")
         self.notes = QTextEdit()
         self.notes.setMaximumHeight(70)
@@ -99,6 +128,12 @@ class AnnotationDock:
         layout.addWidget(self.qc)
         layout.addWidget(QLabel("Confidence"))
         layout.addWidget(self.confidence)
+        layout.addWidget(QLabel("Optional shape"))
+        layout.addWidget(self.shape_attr)
+        layout.addWidget(QLabel("Optional relative size"))
+        layout.addWidget(self.size_attr)
+        layout.addWidget(QLabel("Optional staining"))
+        layout.addWidget(self.stain_attr)
         layout.addWidget(QLabel("Reviewer"))
         layout.addWidget(self.reviewer)
         layout.addWidget(QLabel("Notes"))
@@ -116,22 +151,32 @@ class AnnotationDock:
         self._apply_blind_mode()
         self.show_current()
 
+    def _reviewer_id(self) -> str:
+        return self.reviewer.text().strip() or "reviewer"
+
     def _load_queue(self) -> pd.DataFrame:
-        path = annotation_root(self.root) / f"{self.sample_set}_nuclei.csv"
-        clustered = self.bundle["clustered"]
-        if path.exists():
-            sample = pd.read_csv(path)
-            sample = sample[sample.roi_id == self.bundle["roi_id"]].copy()
-            merged = sample.merge(clustered, on=["object_id", "roi_id", "label"], how="left", suffixes=("", "_feat"))
-            return merged.reset_index(drop=True)
-        fallback = clustered.copy()
-        fallback["sample_set"] = "roi_all"
-        fallback["spatial_block_id"] = ""
-        return fallback.reset_index(drop=True)
+        try:
+            return load_annotation_queue(
+                self.sample_set,
+                self.bundle["roi_id"],
+                self.bundle["clustered"],
+                root=self.root,
+                allow_full_roi=self.sample_set == "roi_all",
+            )
+        except MissingAnnotationQueue as exc:
+            self.queue_error = str(exc)
+            return pd.DataFrame(columns=["object_id", "roi_id", "label"])
 
     def _restore_session(self) -> None:
-        state = load_session_state(self.root)
-        if state.get("roi_id") == self.bundle["roi_id"] and state.get("sample_set") == self.sample_set:
+        state = load_session_for(
+            self._reviewer_id(),
+            self.bundle["roi_id"],
+            self.sample_set,
+            PROTOCOL_VERSION,
+            self.review_pass,
+            self.root,
+        )
+        if state:
             self.index = int(state.get("index", 0))
             self.reviewer.setText(state.get("reviewer_id", "reviewer"))
 
@@ -141,8 +186,9 @@ class AnnotationDock:
                 "roi_id": self.bundle["roi_id"],
                 "sample_set": self.sample_set,
                 "index": self.index,
-                "reviewer_id": self.reviewer.text().strip() or "reviewer",
+                "reviewer_id": self._reviewer_id(),
                 "protocol_version": PROTOCOL_VERSION,
+                "review_pass": self.review_pass,
             },
             self.root,
         )
@@ -184,31 +230,67 @@ class AnnotationDock:
         self.index = int(np.clip(self.index, 0, len(self.queue) - 1))
         return self.queue.iloc[self.index]
 
+    def _reset_fields(self) -> None:
+        self.morphology.setCurrentIndex(0)
+        self.qc.setCurrentIndex(0)
+        self.confidence.setCurrentIndex(0)
+        self.shape_attr.setCurrentIndex(0)
+        self.size_attr.setCurrentIndex(0)
+        self.stain_attr.setCurrentIndex(0)
+        self.notes.setPlainText("")
+
+    def _reveal_previous_answers(self) -> bool:
+        return should_reveal_previous_answers(self.blinded, self.review_pass)
+
     def show_current(self) -> None:
+        if self.queue_error:
+            self.progress.setText("Annotation queue unavailable")
+            self.object_label.setText(self.queue_error)
+            self._reset_fields()
+            return
         row = self.current_row()
         annotated = load_current_annotations(self.root)
-        n_done = int(annotated.object_id.isin(self.queue.object_id).sum()) if not self.queue.empty else 0
-        self.progress.setText(f"{self.bundle['roi_id']} {self.sample_set}: {self.index + 1}/{max(len(self.queue), 1)} | saved {n_done}")
+        n_done = 0
+        if not self.queue.empty and not annotated.empty:
+            keys = annotated[
+                (annotated.reviewer_id == self._reviewer_id())
+                & (annotated.review_pass == self.review_pass)
+                & (annotated.protocol_version == PROTOCOL_VERSION)
+            ]
+            n_done = int(keys.object_id.isin(self.queue.object_id).sum())
+        self.progress.setText(
+            f"{self.bundle['roi_id']} {self.sample_set} pass {self.review_pass}: "
+            f"{self.index + 1}/{max(len(self.queue), 1)} | saved {n_done}"
+        )
         if row is None:
             self.object_label.setText("No nuclei in this annotation queue.")
+            self._reset_fields()
             return
         if self.blinded:
             self.object_label.setText(f"{row.object_id} | {row.roi_id} | label {int(row.label)}")
         else:
             cluster = int(row.leiden_C) if "leiden_C" in row and pd.notna(row.leiden_C) else "NA"
             self.object_label.setText(f"{row.object_id} | cluster {cluster}")
-        existing = annotated[annotated.object_id == row.object_id]
-        if not existing.empty:
-            rec = existing.iloc[0]
-            idx = self.morphology.findData(rec.morphology_annotation)
-            if idx >= 0:
-                self.morphology.setCurrentIndex(idx)
-            qidx = self.qc.findData(rec.segmentation_qc)
-            if qidx >= 0:
-                self.qc.setCurrentIndex(qidx)
-            self.notes.setPlainText(str(rec.notes) if pd.notna(rec.notes) else "")
-        else:
-            self.notes.setPlainText("")
+        self._reset_fields()
+        if self._reveal_previous_answers():
+            existing = lookup_annotation(
+                annotated,
+                row.object_id,
+                self._reviewer_id(),
+                self.review_pass,
+                PROTOCOL_VERSION,
+            )
+            if existing is not None:
+                idx = self.morphology.findData(existing.morphology_annotation)
+                if idx >= 0:
+                    self.morphology.setCurrentIndex(idx)
+                qidx = self.qc.findData(existing.segmentation_qc)
+                if qidx >= 0:
+                    self.qc.setCurrentIndex(qidx)
+                cidx = self.confidence.findText(str(existing.annotation_confidence))
+                if cidx >= 0:
+                    self.confidence.setCurrentIndex(cidx)
+                self.notes.setPlainText(str(existing.notes) if pd.notna(existing.notes) else "")
         self.session.select_label(int(row.label), center=True, source="annotation")
         self.refresh_crop()
         self._persist_session()
@@ -230,38 +312,62 @@ class AnnotationDock:
         pix = QPixmap.fromImage(image.copy()).scaledToHeight(180)
         self.crop_label.setPixmap(pix)
 
+    def _optional_value(self, combo) -> str:
+        text = combo.currentText()
+        if text.startswith("Optional") or text.startswith("Select"):
+            return ""
+        return text
+
     def save_current(self) -> None:
         row = self.current_row()
         if row is None:
+            return
+        morphology = self.morphology.currentData()
+        qc = self.qc.currentData()
+        if not morphology or not qc:
+            self.status.setText("Select morphology and segmentation QC before saving.")
             return
         record = {
             "object_id": row.object_id,
             "roi_id": row.roi_id,
             "label": int(row.label),
-            "morphology_annotation": self.morphology.currentData(),
-            "segmentation_qc": self.qc.currentData(),
-            "annotation_confidence": self.confidence.currentText(),
-            "reviewer_id": self.reviewer.text().strip() or "reviewer",
+            "morphology_annotation": morphology,
+            "segmentation_qc": qc,
+            "annotation_confidence": self._optional_value(self.confidence),
+            "reviewer_id": self._reviewer_id(),
             "notes": self.notes.toPlainText().strip(),
             "protocol_version": PROTOCOL_VERSION,
+            "review_pass": self.review_pass,
             "spatial_block_id": row.spatial_block_id if "spatial_block_id" in row else "",
             "sample_set": self.sample_set,
+            "shape_attribute": self._optional_value(self.shape_attr),
+            "size_attribute": self._optional_value(self.size_attr),
+            "stain_attribute": self._optional_value(self.stain_attr),
         }
-        previous = load_current_annotations(self.root)
-        hit = previous[previous.object_id == row.object_id]
-        if not hit.empty:
-            self.history_stack.append(hit.iloc[0].to_dict())
-        save_annotation(record, self.root)
-        self.status.setText(f"Saved {row.object_id}")
+        previous = lookup_annotation(
+            load_current_annotations(self.root),
+            row.object_id,
+            self._reviewer_id(),
+            self.review_pass,
+            PROTOCOL_VERSION,
+        )
+        self.history_stack.append(
+            {
+                "previous": None if previous is None else previous.to_dict(),
+                "saved": record,
+            }
+        )
+        save_annotation(record, self.root, review_pass=self.review_pass)
+        self.status.setText(f"Saved {row.object_id} pass {self.review_pass}")
         self.next_nucleus()
 
     def undo(self) -> None:
         if not self.history_stack:
             self.status.setText("Nothing to undo.")
             return
-        previous = self.history_stack.pop()
-        save_annotation(previous, self.root)
-        self.status.setText(f"Restored {previous['object_id']}")
+        item = self.history_stack.pop()
+        restore_annotation(item["previous"], item["saved"], self.root)
+        self.status.setText(f"Undid {item['saved']['object_id']}")
         self.show_current()
 
     def next_nucleus(self) -> None:
@@ -284,17 +390,17 @@ class AnnotationDock:
 
         key = event.key()
         mapping = {
-            Qt.Key_1: 0,
-            Qt.Key_2: 1,
-            Qt.Key_3: 2,
-            Qt.Key_4: 3,
-            Qt.Key_5: 4,
+            Qt.Key_1: 1,
+            Qt.Key_2: 2,
+            Qt.Key_3: 3,
+            Qt.Key_4: 4,
+            Qt.Key_5: 5,
         }
         if key in mapping:
             self.morphology.setCurrentIndex(mapping[key])
             return
         if key == Qt.Key_A:
-            self.qc.setCurrentIndex(0)
+            self.qc.setCurrentIndex(1)
             return
         if key in (Qt.Key_Right, Qt.Key_N):
             self.next_nucleus()
