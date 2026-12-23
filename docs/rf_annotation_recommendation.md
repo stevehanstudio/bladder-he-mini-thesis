@@ -4,7 +4,7 @@ Do not train a Random Forest model until segmentation review and a blinded morph
 
 ## Two classification objectives
 
-**Option A. Nuclear morphology.** Categories such as small round dark nuclei, larger round or oval nuclei, elongated or spindle-shaped nuclei, irregular nuclei, and uncertain or other. This matches what a reviewer can see on H&E without assigning a cell type. It is the more defensible first target.
+**Option A. Nuclear morphology.** Use the existing protocol categories: small round dark nuclei, larger round or oval nuclei, elongated or spindle-shaped nuclei, uncertain, and artifact or segmentation failure. Shape, size, staining, and confidence stay optional. This matches what a reviewer can see on H&E without assigning a cell type. It is the more defensible first target. Adding a separate irregular class to the primary label would make the first decision harder, because irregularity overlaps with elongation, partial masks, and merges.
 
 **Option B. Putative biological classification.** Categories such as lymphocyte-like, epithelial-like, stromal-like, and uncertain or other. These names are hypotheses. Epithelial-like nuclei are not automatically malignant. Small dark nuclei are not automatically tumor-infiltrating lymphocytes. Without pathologist confirmation, Option B should stay descriptive and secondary.
 

@@ -1374,7 +1374,7 @@ def scrollable_dock(widget, min_width: int = 320, min_height: int = 180):
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
     scroll.setWidget(widget)
-    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
     scroll.setMinimumWidth(min_width)
     scroll.setMinimumHeight(min_height)

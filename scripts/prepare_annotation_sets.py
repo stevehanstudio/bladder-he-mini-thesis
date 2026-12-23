@@ -16,6 +16,9 @@ from he_mini.nuclei import load_clustered
 def main() -> None:
     clustered = load_clustered()
     paths = write_sampling_tables(clustered)
+    current = ROOT / "results" / "annotations" / "nuclear_morphology" / "annotations_current.csv"
+    if current.exists() and current.stat().st_size > 0:
+        print("Existing annotations found. Queues were left unchanged.")
     for name, path in paths.items():
         print(f"{name}: {path}")
 

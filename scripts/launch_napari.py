@@ -129,7 +129,7 @@ def check_viewer(roi_id: str, experiment: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--roi", default="ROI_1", choices=["ROI_1", "ROI_2"])
-    parser.add_argument("--experiment", default="C", choices=["A", "B", "C"])
+    parser.add_argument("--experiment", default=None, choices=["A", "B", "C"])
     parser.add_argument("--both", action="store_true", help="Open ROI_1 and ROI_2 in separate windows")
     parser.add_argument("--check", action="store_true", help="Validate data mapping without a long GUI session")
     parser.add_argument("--annotate", action="store_true", help="Open blinded manual nuclear annotation mode")
@@ -142,6 +142,8 @@ def main() -> None:
     parser.add_argument("--segmentation-compare", action="store_true", help="Open Notebook 12 segmentation comparison mode")
     parser.add_argument("--field", default="r2_mixed_nuclei", help="Comparison field ID")
     args = parser.parse_args()
+    if args.experiment is None:
+        args.experiment = "A" if args.annotate else "C"
     if args.segmentation_compare:
         from he_mini.napari_segmentation_compare import check_compare, launch_compare
         from he_mini.segmentation_compare import FIELDS

@@ -128,9 +128,19 @@ def test_object_correspondence_and_unmatched():
     assert unmatched["status"] == "unmatched"
     pair = pairwise_summary(bundle, "A", "C", 3)
     assert pair["IoU"] == "N/A"
+    assert "Unmatched" in pair["Matching status"]
     labels = corresponding_labels(bundle, "A", 3, "A")
     table = inspector_table(bundle, labels)
     assert table.loc[table.Measurement == "Object ID", "C"].iloc[0] == "N/A"
+    assert list(table.Measurement) == [
+        "Object ID",
+        "Area (µm²)",
+        "Equivalent diameter (µm)",
+        "Eccentricity",
+        "Circularity",
+        "Mean hematoxylin OD",
+        "Mean eosin OD",
+    ]
 
 
 def test_ambiguous_matches_are_reported():
@@ -138,7 +148,7 @@ def test_ambiguous_matches_are_reported():
     info = correspondence(bundle, "A", "C", 4)
     assert info["ambiguous"] or info["merge_split"] in {"merge", "split", "complex"}
     pair = pairwise_summary(bundle, "A", "C", 4)
-    assert pair["Potential merge or split"] != "none" or "ambiguous" in pair["Matching status"]
+    assert "ambiguous" in pair["Matching status"] or pair["Matching status"] != "IoU match"
 
 
 def test_additional_pixel_calculations_and_units():

@@ -54,6 +54,8 @@ These categories are provisional. The final mini-thesis will contain a selected 
 Simplified Google Colab submission notebook — not started
 Final Word mini-thesis — not started
 
+A short proposed outline is in [docs/mini_thesis_outline.md](docs/mini_thesis_outline.md).
+
 ## Completed notebooks
 
 - [01_resolution_comparison.ipynb](notebooks/01_resolution_comparison.ipynb)

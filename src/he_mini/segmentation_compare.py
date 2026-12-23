@@ -80,26 +80,20 @@ MEASUREMENT_ROWS = (
     "Object ID",
     "Area (µm²)",
     "Equivalent diameter (µm)",
-    "Perimeter (µm)",
     "Eccentricity",
-    "Aspect ratio",
     "Circularity",
-    "Solidity",
     "Mean hematoxylin OD",
     "Mean eosin OD",
 )
 PAIR_ROWS = (
     "IoU",
-    "Reference contained in comparison (%)",
-    "Comparison contained in reference (%)",
+    "Reference containment (%)",
+    "Comparison containment (%)",
     "Area difference (µm²)",
-    "Percentage area difference",
-    "Equivalent diameter difference (µm)",
+    "Area ratio",
     "Equivalent radial expansion (µm)",
-    "Centroid displacement (µm)",
     "Matching status",
-    "Potential merge or split",
-    "Containment candidate",
+    "Best-overlap candidate",
 )
 
 
@@ -421,39 +415,52 @@ def inspector_table(bundle: dict[str, Any], labels: dict[str, int | None]) -> pd
         rows["Object ID"][exp] = str(int(rec.label))
         rows["Area (µm²)"][exp] = format_value(rec.area_um2)
         rows["Equivalent diameter (µm)"][exp] = format_value(rec.equivalent_diameter_um)
-        rows["Perimeter (µm)"][exp] = format_value(rec.perimeter_um)
         rows["Eccentricity"][exp] = format_value(rec.eccentricity)
-        rows["Aspect ratio"][exp] = format_value(rec.aspect_ratio)
         rows["Circularity"][exp] = format_value(rec.circularity)
-        rows["Solidity"][exp] = format_value(rec.solidity)
         rows["Mean hematoxylin OD"][exp] = format_value(rec.hematoxylin_od_mean, 4)
         rows["Mean eosin OD"][exp] = format_value(rec.eosin_od_mean, 4)
     return pd.DataFrame(rows).T.reset_index().rename(columns={"index": "Measurement"})
 
 
+def best_overlap_candidate(bundle: dict[str, Any], reference: str, comparison: str, reference_label: int) -> dict[str, Any] | None:
+    overlaps = bundle["overlaps"][pair_key(reference, comparison)]
+    if overlaps is None or overlaps.empty:
+        return None
+    rows = overlaps[overlaps.label_a == int(reference_label)]
+    if rows.empty:
+        return None
+    best = rows.sort_values(["iou", "intersection_px"], ascending=False).iloc[0]
+    return best.to_dict()
+
+
 def pairwise_summary(bundle: dict[str, Any], reference: str, comparison: str, reference_label: int) -> dict[str, str]:
     info = correspondence(bundle, reference, comparison, reference_label)
     pair = info["pair"]
+    best = best_overlap_candidate(bundle, reference, comparison, reference_label)
     out = {name: "N/A" for name in PAIR_ROWS}
-    out["Matching status"] = info["status"]
-    out["Potential merge or split"] = info["merge_split"]
-    if info["containment_labels"]:
-        out["Containment candidate"] = ", ".join(str(x) for x in info["containment_labels"])
-        if info["ambiguous"] and info["containment_only"]:
-            out["Containment candidate"] += " (ambiguous)"
-    if pair is None:
+    if info["iou_label"] is not None and pair is not None:
+        out["Matching status"] = info["status"]
+        out["Best-overlap candidate"] = str(int(info["iou_label"]))
+    elif best is not None:
+        out["Matching status"] = (
+            f"No IoU 0.50 match. Best candidate {comparison}{int(best['label_b'])} "
+            f"has IoU {float(best['iou']):.3f}, below the matching threshold."
+        )
+        out["Best-overlap candidate"] = (
+            f"{comparison}{int(best['label_b'])} (IoU {float(best['iou']):.3f}, below 0.50)"
+        )
+        pair = best
+    else:
+        out["Matching status"] = "Unmatched: no overlapping comparison object"
         return out
     area_ref = float(pair["area_a_um2"])
     area_cmp = float(pair["area_b_um2"])
-    pct = 100.0 * (area_cmp - area_ref) / area_ref if area_ref else np.nan
     out["IoU"] = format_value(pair["iou"])
-    out["Reference contained in comparison (%)"] = format_value(100.0 * pair["frac_a_in_b"], 1)
-    out["Comparison contained in reference (%)"] = format_value(100.0 * pair["frac_b_in_a"], 1)
+    out["Reference containment (%)"] = format_value(100.0 * pair["frac_a_in_b"], 1)
+    out["Comparison containment (%)"] = format_value(100.0 * pair["frac_b_in_a"], 1)
     out["Area difference (µm²)"] = format_value(area_cmp - area_ref)
-    out["Percentage area difference"] = format_value(pct, 1)
-    out["Equivalent diameter difference (µm)"] = format_value(pair["diameter_difference_um"])
+    out["Area ratio"] = format_value(pair.get("area_ratio_b_over_a", area_cmp / area_ref if area_ref else np.nan))
     out["Equivalent radial expansion (µm)"] = format_value(pair["equivalent_radial_expansion_um"])
-    out["Centroid displacement (µm)"] = format_value(pair["centroid_displacement_um"])
     return out
 
 

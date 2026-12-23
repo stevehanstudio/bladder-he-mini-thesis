@@ -15,7 +15,7 @@ import pandas as pd
 from he_mini.coordinates import MPP_UM, data_yx_to_world
 from he_mini.napari_viewer import _require_napari, fit_viewer_to_screen, scrollable_dock
 from he_mini.paths import project_root
-from he_mini.spatial_overview import parent_roi_overview
+from he_mini.spatial_overview import field_by_crop, parent_roi_overview
 from he_mini.segmentation_compare import (
     BOUNDARY_COLORS,
     DEFAULT_COMPARISON,
@@ -33,6 +33,8 @@ from he_mini.segmentation_compare import (
     export_comparison_figures,
     inspector_table,
     load_field_bundle,
+    MEASUREMENT_ROWS,
+    PAIR_ROWS,
     lookup_object,
     merge_split_image,
     pairwise_summary,
@@ -99,6 +101,8 @@ class CompareSession:
         self.review_category = "Random objects"
         self.review_index = 0
         self.follow_selection = False
+        self.show_highlight = True
+        self.note_dirty = False
         self.bundle = load_field_bundle(field, self.root)
         self.queue = review_queue(self.bundle, self.review_category, reference=self.reference, comparison=self.comparison)
         self._updating = False
@@ -128,8 +132,10 @@ class CompareSession:
         else:
             self.viewer.camera.center = camera[0]
             self.viewer.camera.zoom = camera[1]
+        self._update_title()
         if self.dock is not None:
             self.dock.refresh_controls()
+            self.dock.reset_note_fields()
 
     def set_pair(self, reference: str, comparison: str) -> None:
         camera = (tuple(self.viewer.camera.center), float(self.viewer.camera.zoom))
@@ -217,7 +223,7 @@ class CompareSession:
         if LAYER_SELECTED in self.viewer.layers:
             self.viewer.layers[LAYER_SELECTED].data = highlight
             self.viewer.layers[LAYER_SELECTED].scale = self.scale
-            self.viewer.layers[LAYER_SELECTED].visible = self.selected_label > 0
+            self.viewer.layers[LAYER_SELECTED].visible = bool(self.show_highlight and self.selected_label > 0)
 
     def set_boundary_thickness(self, thickness: int) -> None:
         self.boundary_thickness = max(1, int(thickness))
@@ -276,8 +282,19 @@ class CompareSession:
             return
         self.viewer.camera.center = camera[0]
         self.viewer.camera.zoom = camera[1]
+        self.refresh_selection_layer()
         if self.dock is not None:
             self.dock.sync_pair_boxes()
+            self.dock.sync_visibility_boxes()
+
+    def _update_title(self) -> None:
+        spec = field_by_crop(self.field)
+        roi = spec["roi"].replace("_", " ")
+        self.viewer.title = f"Segmentation comparison — {spec['field_id']} — {self.field} — {roi}"
+
+    def set_highlight_visible(self, visible: bool) -> None:
+        self.show_highlight = bool(visible)
+        self.refresh_selection_layer()
 
     def clear_selection(self) -> None:
         self.selected_label = 0
@@ -296,6 +313,9 @@ class CompareSession:
                 if label > 0:
                     source = exp
                     break
+        same_object = source == self.selected_source and int(label) == int(self.selected_label)
+        if self.dock is not None and not same_object and not self.dock.confirm_discard_notes():
+            return int(self.selected_label)
         self.selected_source = source
         self.selected_label = int(label)
         self.refresh_selection_layer()
@@ -313,6 +333,9 @@ class CompareSession:
         return int(label)
 
     def select_review_item(self, experiment: str, label: int, follow: bool | None = None) -> None:
+        same_object = experiment == self.selected_source and int(label) == int(self.selected_label)
+        if self.dock is not None and not same_object and not self.dock.confirm_discard_notes():
+            return
         self.selected_source = experiment
         self.selected_label = int(label)
         rec = lookup_object(self.bundle, experiment, int(label))
@@ -431,7 +454,9 @@ class CompareDock:
         self.QLabel = QLabel
         self.widget = QWidget()
         layout = QVBoxLayout()
-        layout.addWidget(QLabel("Segmentation comparison. Experiment A is the reference method. Experiment C is exploratory."))
+        intro = QLabel("Segmentation comparison. Experiment A is the reference method. Experiment C is exploratory.")
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
 
         self.field_box = QComboBox()
         self.field_box.addItems(list(FIELDS))
@@ -448,12 +473,10 @@ class CompareDock:
 
         layout.addWidget(QLabel("Field"))
         layout.addWidget(self.field_box)
-        pair_row = QHBoxLayout()
-        pair_row.addWidget(QLabel("Reference"))
-        pair_row.addWidget(self.ref_box)
-        pair_row.addWidget(QLabel("Comparison"))
-        pair_row.addWidget(self.cmp_box)
-        layout.addLayout(pair_row)
+        layout.addWidget(QLabel("Reference"))
+        layout.addWidget(self.ref_box)
+        layout.addWidget(QLabel("Comparison"))
+        layout.addWidget(self.cmp_box)
         layout.addWidget(QLabel("Preset"))
         layout.addWidget(self.preset_box)
 
@@ -463,10 +486,14 @@ class CompareDock:
         self.bound_d = QCheckBox("D boundaries")
         self.bound_a.setChecked(True)
         self.bound_c.setChecked(True)
-        bound_row = QHBoxLayout()
-        for box in (self.bound_a, self.bound_b, self.bound_c, self.bound_d):
-            bound_row.addWidget(box)
-        layout.addLayout(bound_row)
+        bound_row1 = QHBoxLayout()
+        bound_row2 = QHBoxLayout()
+        bound_row1.addWidget(self.bound_a)
+        bound_row1.addWidget(self.bound_b)
+        bound_row2.addWidget(self.bound_c)
+        bound_row2.addWidget(self.bound_d)
+        layout.addLayout(bound_row1)
+        layout.addLayout(bound_row2)
 
         self.thickness = QSlider(Qt.Horizontal)
         self.thickness.setMinimum(1)
@@ -484,12 +511,16 @@ class CompareDock:
         self.show_extra = QCheckBox("Show additional pixels")
         self.show_unmatched = QCheckBox("Show unmatched objects")
         self.show_rbc = QCheckBox("Show potential red blood cell detections")
+        self.show_rbc.setToolTip("Potential red blood cell detections")
         self.follow_box = QCheckBox("Follow selection")
         self.follow_box.setChecked(False)
+        self.highlight_box = QCheckBox("Show selected object highlight")
+        self.highlight_box.setChecked(True)
         layout.addWidget(self.show_extra)
         layout.addWidget(self.show_unmatched)
         layout.addWidget(self.show_rbc)
         layout.addWidget(self.follow_box)
+        layout.addWidget(self.highlight_box)
 
         btn_row = QHBoxLayout()
         self.reset_btn = QPushButton("Reset view")
@@ -511,12 +542,18 @@ class CompareDock:
         layout.addWidget(self.review_label)
         layout.addLayout(nav)
 
-        self.measure_table = QTableWidget(10, 5)
+        self.measure_table = QTableWidget(7, 5)
         self.measure_table.setHorizontalHeaderLabels(["Measurement", "A", "B", "C", "D"])
         self.measure_table.verticalHeader().setVisible(False)
-        self.pair_table = QTableWidget(11, 2)
+        self.measure_table.setMinimumHeight(190)
+        self.measure_table.setWordWrap(True)
+        self.measure_table.horizontalHeader().setStretchLastSection(True)
+        self.pair_table = QTableWidget(8, 2)
         self.pair_table.setHorizontalHeaderLabels(["Pairwise measurement", "Value"])
         self.pair_table.verticalHeader().setVisible(False)
+        self.pair_table.setMinimumHeight(210)
+        self.pair_table.setWordWrap(True)
+        self.pair_table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(QLabel("Object inspector"))
         layout.addWidget(self.measure_table)
         layout.addWidget(self.pair_table)
@@ -538,10 +575,13 @@ class CompareDock:
         self.note_box.addItems(list(REVIEW_CATEGORIES))
         self.note_text = QTextEdit()
         self.note_text.setMaximumHeight(60)
+        self.note_status = QLabel("")
+        self.note_status.setWordWrap(True)
         self.save_note_btn = QPushButton("Save review note")
         layout.addWidget(QLabel("Exploratory QC note, not an RF label"))
         layout.addWidget(self.note_box)
         layout.addWidget(self.note_text)
+        layout.addWidget(self.note_status)
         layout.addWidget(self.save_note_btn)
 
         export_row = QHBoxLayout()
@@ -569,6 +609,9 @@ class CompareDock:
         self.show_unmatched.toggled.connect(lambda v: self._toggle(LAYER_UNMATCHED, v))
         self.show_rbc.toggled.connect(lambda v: self._toggle(LAYER_RBC, v))
         self.follow_box.toggled.connect(self._on_follow)
+        self.highlight_box.toggled.connect(session.set_highlight_visible)
+        self.note_box.currentTextChanged.connect(self._mark_note_dirty)
+        self.note_text.textChanged.connect(self._mark_note_dirty)
         self.overview_toggle.toggled.connect(self._on_overview)
         self.reset_btn.clicked.connect(session.viewer.reset_view)
         self.clear_btn.clicked.connect(session.clear_selection)
@@ -579,11 +622,25 @@ class CompareDock:
         self.save_note_btn.clicked.connect(self._save_note)
         self.export_clean.clicked.connect(lambda: self._export(clean_only=True))
         self.export_ann.clicked.connect(lambda: self._export(clean_only=False))
+        self.widget.setMinimumWidth(280)
+        self._syncing = False
+        self._connect_layer_visibility()
+        session._update_title()
         self.refresh_controls()
+        try:
+            session.viewer.bind_key("h", self._toggle_highlight_key, overwrite=False)
+        except Exception:
+            pass
 
     def _toggle(self, name: str, visible: bool) -> None:
-        if name in self.session.viewer.layers:
-            self.session.viewer.layers[name].visible = bool(visible)
+        if self._syncing:
+            return
+        self._syncing = True
+        try:
+            if name in self.session.viewer.layers:
+                self.session.viewer.layers[name].visible = bool(visible)
+        finally:
+            self._syncing = False
 
     def _toggle_extra(self, visible: bool) -> None:
         for name in (LAYER_SHARED, LAYER_C_ONLY, LAYER_A_ONLY):
@@ -597,10 +654,86 @@ class CompareDock:
         if checked:
             self._update_overview()
 
-    def clear_note_text(self) -> None:
+    def _toggle_highlight_key(self, _viewer=None) -> None:
+        self.highlight_box.setChecked(not self.highlight_box.isChecked())
+
+    def _mark_note_dirty(self, *_args) -> None:
+        if getattr(self, "_resetting_notes", False):
+            return
+        self.session.note_dirty = True
+        self.note_status.setText("Unsaved review note for the current object.")
+
+    def confirm_discard_notes(self) -> bool:
+        if not self.session.note_dirty:
+            return True
+        try:
+            from qtpy.QtWidgets import QMessageBox
+
+            answer = QMessageBox.question(
+                self.widget,
+                "Unsaved review note",
+                "The current object has an unsaved exploratory review note. Discard it and continue?",
+            )
+            return answer == QMessageBox.Yes
+        except Exception:
+            self.note_status.setText("Unsaved review note was discarded.")
+            return True
+
+    def reset_note_fields(self) -> None:
+        if self.session.note_dirty:
+            self.note_status.setText("Previous unsaved note was discarded.")
+        else:
+            self.note_status.setText("")
+        self._resetting_notes = True
+        self.note_box.blockSignals(True)
         self.note_text.blockSignals(True)
+        self.note_box.setCurrentIndex(0)
         self.note_text.clear()
+        self.note_box.blockSignals(False)
         self.note_text.blockSignals(False)
+        self._resetting_notes = False
+        self.session.note_dirty = False
+
+    def clear_note_text(self) -> None:
+        self.reset_note_fields()
+
+    def _connect_layer_visibility(self) -> None:
+        mapping = {
+            boundary_layer_name("A"): self.bound_a,
+            boundary_layer_name("B"): self.bound_b,
+            boundary_layer_name("C"): self.bound_c,
+            boundary_layer_name("D"): self.bound_d,
+            LAYER_UNMATCHED: self.show_unmatched,
+            LAYER_RBC: self.show_rbc,
+            LAYER_SELECTED: self.highlight_box,
+        }
+        self._layer_boxes = mapping
+        extra_names = (LAYER_SHARED, LAYER_C_ONLY, LAYER_A_ONLY, LAYER_MERGE)
+        for name in list(mapping) + list(extra_names):
+            if name in self.session.viewer.layers:
+                self.session.viewer.layers[name].events.visible.connect(self._on_layer_visible)
+
+    def _on_layer_visible(self, event=None) -> None:
+        if self._syncing:
+            return
+        self._syncing = True
+        try:
+            for name, box in self._layer_boxes.items():
+                if name in self.session.viewer.layers:
+                    visible = bool(self.session.viewer.layers[name].visible)
+                    if box.isChecked() != visible:
+                        box.blockSignals(True)
+                        box.setChecked(visible)
+                        box.blockSignals(False)
+            extra_names = [name for name in (LAYER_SHARED, LAYER_C_ONLY, LAYER_A_ONLY) if name in self.session.viewer.layers]
+            if extra_names:
+                extra_visible = all(bool(self.session.viewer.layers[name].visible) for name in extra_names)
+                if self.show_extra.isChecked() != extra_visible:
+                    self.show_extra.blockSignals(True)
+                    self.show_extra.setChecked(extra_visible)
+                    self.show_extra.blockSignals(False)
+        finally:
+            self._syncing = False
 
     def sync_boundary_boxes(self) -> None:
         mapping = {"A": self.bound_a, "B": self.bound_b, "C": self.bound_c, "D": self.bound_d}
@@ -618,6 +751,11 @@ class CompareDock:
 
     def _on_field(self, field: str) -> None:
         if field and field != self.session.field:
+            if not self.confirm_discard_notes():
+                self.field_box.blockSignals(True)
+                self.field_box.setCurrentText(self.session.field)
+                self.field_box.blockSignals(False)
+                return
             self.session.load_field(field, reset_camera=True)
 
     def _on_pair(self, _value: str) -> None:
@@ -645,7 +783,11 @@ class CompareDock:
         self.sync_pair_boxes()
         self.sync_boundary_boxes()
         self._update_overview()
+        self.sync_visibility_boxes()
         self.refresh_inspector()
+
+    def sync_visibility_boxes(self) -> None:
+        self._on_layer_visible()
 
     def refresh_inspector(self) -> None:
         from qtpy.QtWidgets import QTableWidgetItem
@@ -661,7 +803,10 @@ class CompareDock:
             pair = pairwise_summary(self.session.bundle, self.session.reference, self.session.comparison, int(ref_label))
         elif self.session.selected_label > 0 and self.session.selected_source == self.session.comparison:
             pair = {name: "N/A" for name in pairwise_summary(self.session.bundle, self.session.reference, self.session.comparison, 1)}
-            pair["Matching status"] = "unmatched comparison object"
+            pair["Matching status"] = (
+                f"Unmatched comparison object {self.session.comparison}{int(self.session.selected_label)}: "
+                "no IoU 0.50 reference partner"
+            )
         else:
             pair = {name: "N/A" for name in pairwise_summary(self.session.bundle, self.session.reference, self.session.comparison, 1)}
         self.pair_table.setRowCount(len(pair))
@@ -672,8 +817,14 @@ class CompareDock:
         idx = self.session.review_index + 1 if n else 0
         self.review_label.setText(f"Review object {idx} / {n}")
         self._update_preview(labels)
-        self.measure_table.resizeColumnsToContents()
-        self.pair_table.resizeColumnsToContents()
+        from qtpy.QtWidgets import QHeaderView
+
+        for table in (self.measure_table, self.pair_table):
+            header = table.horizontalHeader()
+            header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+            for col in range(1, table.columnCount()):
+                header.setSectionResizeMode(col, QHeaderView.Stretch)
+            table.resizeRowsToContents()
 
     def _pixmap_from_panels(self, panels: dict[str, np.ndarray]):
         names = list(panels)
@@ -733,7 +884,8 @@ class CompareDock:
             notes=self.note_text.toPlainText().strip(),
             root=self.session.root,
         )
-        self.status.setText(f"Saved exploratory QC note to {path}")
+        self.session.note_dirty = False
+        self.note_status.setText(f"Saved exploratory QC note to {path}")
 
     def _export(self, clean_only: bool) -> None:
         paths = export_comparison_figures(
@@ -752,8 +904,9 @@ def build_compare_viewer(field: str = DEFAULT_FIELD, show: bool = True, root: Pa
     napari = _require_napari()
     if field not in FIELDS:
         raise ValueError(f"Unknown field {field}")
-    viewer = napari.Viewer(title=f"Segmentation comparison: {field}", show=show)
+    viewer = napari.Viewer(title=f"Segmentation comparison — {field}", show=show)
     session = CompareSession(viewer, field=field, root=root)
+    session._update_title()
     add_compare_layers(viewer, session)
     dock = CompareDock(session)
     session.dock = dock
@@ -838,6 +991,9 @@ def check_compare(field: str = DEFAULT_FIELD) -> dict[str, Any]:
         "aligned": aligned,
         "scale_ok": scale_ok,
         "n_A": int(len(labels)),
+        "title": str(viewer.title),
+        "inspector_rows": list(MEASUREMENT_ROWS),
+        "pair_rows": list(PAIR_ROWS),
     }
     viewer.close()
     return result

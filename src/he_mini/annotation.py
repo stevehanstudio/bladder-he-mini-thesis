@@ -446,6 +446,8 @@ def spatially_distributed_sample(
     """Sample nuclei across occupied spatial blocks without using morphology features."""
     rng = np.random.default_rng(seed)
     work = assign_spatial_blocks(table)
+    reserved = set(reserved_evaluation_blocks())
+    work = work[~work["spatial_block_id"].isin(reserved)].copy()
     picked = []
     for roi, sub in work.groupby("roi_id"):
         blocks = list(sub["spatial_block_id"].unique())
@@ -480,6 +482,8 @@ def supplemental_review_set(
     """Optional difficult-example set. Kept separate from the random evaluation sample."""
     rng = np.random.default_rng(seed + 1)
     work = assign_spatial_blocks(table)
+    reserved = set(reserved_evaluation_blocks())
+    work = work[~work["spatial_block_id"].isin(reserved)].copy()
     work = work[~work["object_id"].isin(exclude_ids)].copy()
     pools = []
     if "haralick_low_support" in work.columns:
@@ -543,8 +547,17 @@ def eligible_training_rows(annotations: pd.DataFrame) -> pd.DataFrame:
     return annotations.loc[keep].copy()
 
 
-def write_sampling_tables(clustered: pd.DataFrame, root: Path | None = None) -> dict[str, Path]:
+def write_sampling_tables(clustered: pd.DataFrame, root: Path | None = None, overwrite: bool = False) -> dict[str, Path]:
     root_dir = annotation_root(root)
+    current = current_path(root)
+    existing_annotations = current.exists() and current.stat().st_size > 0
+    if existing_annotations and not overwrite:
+        paths = {
+            name: root_dir / f"{name}_nuclei.csv"
+            for name in ("pilot_random", "supplemental_review", "repeat_blinded")
+        }
+        paths["plan"] = root_dir / "sampling_plan.json"
+        return paths
     blocked = assign_spatial_blocks(clustered)
     blocked[["object_id", "roi_id", "label", "centroid_y", "centroid_x", "spatial_block_id"]].to_csv(
         root_dir / "spatial_blocks.csv", index=False
@@ -582,7 +595,8 @@ def write_sampling_tables(clustered: pd.DataFrame, root: Path | None = None) -> 
         "n_reserved_evaluation_blocks": int(len(reserved)),
         "expansion_target": "300 to 600 reviewed nuclei, depending on class availability and reviewer consistency",
         "notes": [
-            "The pilot set is a random spatially distributed sample.",
+            "The pilot set is a random spatially distributed sample from development blocks only.",
+            "Reserved checkerboard evaluation blocks are excluded from the pilot and repeat queues.",
             "The supplemental set is separate and is not part of the evaluation population.",
             "No morphology class was preassigned from Leiden IDs or extracted features.",
             "These counts are planning targets, not statistically established sample-size requirements.",

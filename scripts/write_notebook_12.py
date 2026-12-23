@@ -37,6 +37,10 @@ This notebook asks why a separated hematoxylin-and-eosin input produced larger C
 7. [Blood-rich field](#12.7-blood-rich-field)
 8. [Conclusions](#12.8-conclusions)
 9. [Interactive comparison viewer](#12.9-interactive-comparison-viewer)
+10. [Visual review of segmentation across different tissue environments](#12.10-visual-review-of-segmentation-across-different-tissue-environments)
+11. [Hematoxylin signal in red blood cells](#12.11-hematoxylin-signal-in-red-blood-cells)
+12. [Field-level A versus C comparison](#12.12-field-level-a-versus-c-comparison)
+13. [Final segmentation recommendation](#12.13-final-segmentation-recommendation)
 """),
     md("""
 ## 12.0 Spatial sampling overview
@@ -351,6 +355,205 @@ Click a nucleus to inspect A-D measurements. Missing matches are shown as N/A. A
 - Abundant eosin staining: do extra C pixels follow pink tissue that may be cytoplasm, stroma, or a neighbor?
 
 Routine H&E does not reliably show cell membranes. A larger mask can include cytoplasm, extracellular matrix, neighboring nuclei, red cells, or a segmentation artifact. Experiment C is not validated whole-cell segmentation. Review notes in the viewer are exploratory QC records and are not Random Forest labels.
+"""),
+    md("""
+## 12.10 Visual review of segmentation across different tissue environments
+
+Four fields were inspected manually in Napari:
+
+- F1 `r1_dense_lymph`
+- F3 `r1_sparse_rbc`
+- F5 `r2_mixed_nuclei`
+- F6 `r2_stroma_sparse`
+
+The figures below were drawn from the saved RGB images and masks. They are not Napari screenshots. Within each field, all four panels use the same crop and magnification. Full-field overviews use a 20 µm scale bar. Enlarged regions use a 10 µm scale bar.
+
+The notes that follow are qualitative observations from exploratory visual review. They are not pathologist-confirmed findings and they are not formal segmentation-accuracy measurements.
+"""),
+    md("""
+### F1 — Dense lymphocyte-like region
+
+![F1 overview](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F1_r1_dense_lymph_overview.png)
+
+![F1 enlarged](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F1_r1_dense_lymph_enlarged.png)
+
+- Numerous closely packed, small, dark, approximately round nuclear profiles are present.
+- Experiment A generally follows the darker nuclear interiors.
+- Experiment C produces larger masks that frequently approach neighboring masks.
+- Additional pixels often occupy the spaces between adjacent nuclei.
+- Some Experiment C boundaries produce a polygonal or tessellated appearance.
+- It is unclear whether these boundaries represent actual cell membranes, cytoplasm, or algorithmically assigned surrounding tissue.
+
+Saved field summaries support the size difference: F1 Experiment A median diameter is 3.89 µm and Experiment C is 5.41 µm. Only 36.7% of A objects match a C object at IoU ≥ 0.50.
+"""),
+    md("""
+### F5 — Mixed nuclear morphology
+
+![F5 overview](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F5_r2_mixed_nuclei_overview.png)
+
+![F5 enlarged](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F5_r2_mixed_nuclei_enlarged.png)
+
+- This field contains nuclei with a variety of shapes, sizes, and staining intensities.
+- Experiment A generally follows the visible nuclear profiles.
+- Experiment C frequently expands beyond the darker nuclear region.
+- Some Experiment C detections appear in relatively pale regions without an obvious corresponding dark nuclear profile.
+- The degree of expansion varies between objects.
+
+F5 A and C median diameters are 4.17 µm and 5.64 µm. The IoU 0.50 match rate is 48.2%.
+"""),
+    md("""
+### F6 — Sparse stromal-like region
+
+![F6 overview](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F6_r2_stroma_sparse_overview.png)
+
+![F6 enlarged](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F6_r2_stroma_sparse_enlarged.png)
+
+- This field contains relatively sparse, elongated, oval, and round nuclear profiles surrounded by abundant pale pink tissue.
+- Experiment A and Experiment C boundaries frequently appear more similar here than in the densely populated regions.
+- Some additional Experiment C detections correspond to pink structures without an obvious hematoxylin-rich nucleus.
+- Several elongated nuclear profiles appear to be captured similarly by both experiments.
+
+F6 A and C median diameters are closer than in F1 or F5: 4.86 µm versus 5.60 µm. The IoU 0.50 match rate is 80.2%.
+"""),
+    md("""
+### F3 — Blood-rich region
+
+![F3 overview](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F3_r1_sparse_rbc_overview.png)
+
+![F3 enlarged](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F3_r1_sparse_rbc_enlarged.png)
+
+- Numerous pink or red erythrocyte-like structures are visible within an apparent vessel lumen.
+- Experiment A largely avoids segmenting these structures.
+- Experiments B, C, and D detect many of them.
+- Experiment D is particularly informative because it receives no explicit eosin channel.
+
+The enlarged A-versus-C crop is dominated by the vessel lumen. Experiment A leaves most erythrocyte-like objects unoutlined. Experiment C outlines many of them.
+"""),
+    md("""
+## 12.11 Hematoxylin signal in red blood cells
+
+During Napari review of F3, the apparent red blood cells remained visible in the separated hematoxylin channel. Many appeared as bright rings or crescents around darker interiors. Many vessel-wall nuclei appeared brighter and more solid. The eosin channel was strong throughout many erythrocyte-like structures. Experiment D retained the ring-like structures even though it contains no explicit eosin channel.
+
+### Stain-separation figure
+
+![F3 stain overview](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F3_r1_sparse_rbc_stain_overview.png)
+
+![F3 stain enlarged](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F3_r1_sparse_rbc_stain_enlarged.png)
+
+The enlarged stain figure marks two erythrocyte-like structures (`R1`, `R2`) and two nucleated tissue profiles (`N1`, `N2`). Display panels for hematoxylin and eosin optical density are percentile-scaled for viewing. Quantitative measurements later in this section use the original continuous optical-density arrays.
+
+Experiment D is displayed in red because the estimated hematoxylin signal is placed in the first RGB input channel and the other two channels are zero. The red color is a display assignment. It is not evidence that the input contains eosin.
+
+### Color deconvolution
+
+Hematoxylin binds nucleic acids and related basophilic material and appears blue-purple in RGB. Eosin binds many proteins and appears pink. Both stains absorb light, so a stained pixel is darker than unstained glass. **Optical density** converts transmitted intensity into an absorption scale. Color deconvolution then estimates how much of that absorption is attributed to each stain.
+
+This project uses `skimage.color.rgb2hed`, which applies the standard Ruifrok-Johnston H&E stain matrix. The matrix is fixed. It is not estimated from this slide. The method assumes that the observed color is a mixture of the reference stain vectors and that optical density is linear in stain amount. Those assumptions can fail when staining is uneven, when other absorbers are present, or when the slide stain differs from the reference vectors.
+
+A separated hematoxylin image is therefore not equivalent to an experimentally acquired DNA-specific fluorescence image such as DAPI. Mature human erythrocytes normally lack nuclei. Estimated hematoxylin signal in an erythrocyte-like structure does not establish the presence of nuclear DNA.
+
+Plausible explanations for residual signal include imperfect stain separation, spectral overlap, hemoglobin-related optical absorption, optical and edge effects, and later percentile normalization of the Cellpose input. These remain hypotheses. The current data do not identify the exact cause.
+
+### Object stain measurements
+
+Measurements below come from saved masks and continuous optical-density arrays, not from contrast-adjusted Napari display images. For each F3 object the table stores mean and median hematoxylin OD, mean and median eosin OD, area, equivalent diameter, eccentricity, and circularity.
+"""),
+    code("""
+f3_objects = pd.read_csv(FIG / "visual_review/tables/f3_object_stain_morphology.csv")
+display(
+    f3_objects.groupby("experiment")[
+        [
+            "hematoxylin_od_mean",
+            "hematoxylin_od_median",
+            "eosin_od_mean",
+            "eosin_od_median",
+            "area_um2",
+            "equivalent_diameter_um",
+            "eccentricity",
+            "circularity",
+        ]
+    ].median().round(4)
+)
+"""),
+    md("""
+![F3 stain scatter](../figures/12_nuclear_vs_whole_cell/visual_review/previews/F3_mean_H_vs_mean_E.png)
+
+The scatter plot uses mean hematoxylin OD on the x-axis and mean eosin OD on the y-axis, with shared axis limits. Points are colored by the existing red-blood-cell-like candidate flag.
+
+The flag is a provisional RGB color screen, not a confirmed red-cell label. An object is flagged when mean red > 140, mean red > mean green + 15, mean red > mean blue + 15, and mean blue > 80. The rule uses staining color and does not use circularity. Because the flag itself uses color, separation on this scatter plot may be partly circular. The plot is exploratory and cannot independently validate the candidate flag.
+
+In F3, flagged B, C, and D objects have lower median hematoxylin OD and higher median eosin OD than unflagged objects. Experiment A has no flagged objects.
+"""),
+    md("""
+### Red blood cell over-detection
+
+The compact F3 table was checked against `figures/12_nuclear_vs_whole_cell/tables/rbc_like_candidates.csv`. The previously reported counts match: A 83 objects and 0 candidates; B 359 and 269 (74.9%); C 414 and 306 (73.9%); D 367 and 277 (75.5%).
+"""),
+    code("""
+rbc_f3 = pd.read_csv(FIG / "visual_review/tables/f3_rbc_like_summary.csv")
+display(rbc_f3.round(1))
+saved = pd.read_csv(FIG / "tables/rbc_like_candidates.csv")
+saved = saved[saved.field == "r1_sparse_rbc"][["experiment", "n_objects", "n_rbc_like_candidates"]]
+print("Saved table counts:")
+display(saved)
+"""),
+    md("""
+If these candidates entered a nuclear table, they would inflate nuclear counts and density, shift size distributions, alter morphological clustering, and add non-nuclear objects to later classification. An RBC-like candidate percentage is not a measured false-positive rate, because independently reviewed ground truth is not available. No objects were removed, and the baseline segmentation was not changed.
+"""),
+    md("""
+## 12.12 Field-level A versus C comparison
+
+Visual inspection suggested that Experiment C expands more noticeably around nuclei in densely populated fields than in some sparse stromal-like regions. The table below tests that observation with saved comparison results. Population medians describe all detected objects. Paired differences, IoU, match percentage, and reference containment describe matched objects only.
+"""),
+    code("""
+field_summary = pd.read_csv(FIG / "visual_review/tables/field_level_A_vs_C_summary.csv")
+display(field_summary.round(3))
+"""),
+    md("""
+![Six-field A versus C summary](../figures/12_nuclear_vs_whole_cell/visual_review/previews/six_field_A_vs_C_summary.png)
+
+The saved results are consistent with the visual impression, but they do not prove a cause. Dense fields F1, F4, and F5 have larger population diameter gaps and larger paired diameter differences than F6. F6 has a smaller paired diameter difference (0.76 µm versus about 1.38 to 1.42 µm in F1, F4, and F5) and a higher IoU 0.50 match rate (80.2% versus 22.9% to 48.2%). F3 is a special blood-rich field: A detects few lumen objects, so its A-versus-C comparison is not a simple sparse-stroma case.
+
+Restricting the paired analysis to IoU ≥ 0.50 preferentially retains objects whose A and C boundaries are already more similar. That can understate expansion among unmatched objects. The IoU 0.30 match rates are much higher in the dense fields (about 93% to 96%), which is a sensitivity check: many A objects still overlap a C object, but the overlap often falls below 0.50. Containment candidates likewise show that A masks are usually inside C even when IoU is modest. Median reference containment among IoU 0.50 matches is 1.0 in every field.
+
+These fields differ in staining, morphology, tissue composition, and artifacts. Local cell density is therefore not established as the cause of mask expansion. The association remains exploratory.
+"""),
+    md("""
+## 12.13 Final segmentation recommendation
+
+1. **Does Cellpose-SAM applied to our original RGB H&E image appear to segment nuclei or whole cells?**  
+   Experiment A masks generally follow the darker nuclear profiles. The working description is nuclear or nuclear-profile segmentation.
+
+2. **Does separating hematoxylin and eosin change segmentation behavior?**  
+   Yes. Hematoxylin-containing inputs B, C, and D change counts and, in the blood-rich field, detect many erythrocyte-like objects that RGB largely avoids.
+
+3. **Does adding the separated eosin channel produce larger masks?**  
+   Yes. Experiment C masks are larger than A, B, and D masks. Among IoU 0.50 A-C matches, A is usually contained in C.
+
+4. **Can we conclude that these larger masks represent whole cells?**  
+   No. Routine H&E does not reliably show cell membranes. Extra C pixels may include cytoplasm, stroma, neighboring nuclei, red cells, or algorithmically assigned surrounding tissue.
+
+5. **Why are erythrocyte-like structures detected in the separated hematoxylin inputs?**  
+   The structures remain visible in the estimated hematoxylin channel, including Experiment D, which has no eosin channel. Residual signal could reflect imperfect stain separation, spectral overlap, hemoglobin absorption, edge effects, or input normalization. The exact cause is not established. Residual hematoxylin signal is not evidence of nuclear DNA.
+
+6. **Which segmentation should we use for subsequent Random Forest classification?**  
+   Retain Experiment A as the reference segmentation. Treat Experiment C as exploratory expanded segmentation.
+
+7. **What are the implications for comparing H&E segmentation with our DAPI-only CellDIVE segmentation?**  
+   Use comparable nuclear measurements. Do not treat equivalent nuclear diameter as whole-cell diameter. Do not assume that adjacent tissue sections contain the same individual cells.
+
+Working recommendation:
+
+- Retain Experiment A as the reference segmentation.
+- Describe the measurements as nuclear or nuclear-profile measurements.
+- Treat Experiment C as exploratory expanded segmentation.
+- Do not describe Experiment C as validated whole-cell segmentation.
+- Do not assume that Experiment A is perfectly accurate. Partial nuclear masks, sectioning effects, and missed nuclei remain possible.
+- Use comparable nuclear measurements when eventually comparing H&E with CellDIVE.
+- Avoid interpreting equivalent nuclear diameter as whole-cell diameter.
+- Do not assume that adjacent tissue sections contain the same individual cells.
+
+This investigation matters for the original research question because ROI comparisons of morphology, texture, and spatial organization depend on what was actually measured. If Experiment C diameters were treated as whole-cell size, or if blood-rich false detections entered the nuclear table, the two ROIs could appear different for segmentation reasons rather than tissue-population reasons.
 """),
 ]
 

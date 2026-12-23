@@ -194,6 +194,12 @@ def test_spatial_sampling_does_not_use_cluster_labels():
     sample = spatially_distributed_sample(table, n_per_roi=20, seed=42)
     assert len(sample) == 40
     assert set(sample.roi_id) == {"ROI_1", "ROI_2"}
+    reserved = set()
+    from he_mini.annotation import reserved_evaluation_blocks
+
+    reserved = set(reserved_evaluation_blocks())
+    blocked = assign_spatial_blocks(sample)
+    assert reserved.isdisjoint(set(blocked.spatial_block_id))
     blocked = assign_spatial_blocks(table)
     assert blocked.spatial_block_id.nunique() > 4
     train = eligible_training_rows(

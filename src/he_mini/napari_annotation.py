@@ -205,7 +205,16 @@ class AnnotationDock:
                 layer.name
                 for layer in self.viewer.layers
                 if layer.name.startswith("Cluster ")
-                or layer.name in {"Leiden clusters (all)", "Leiden cluster centroids", "Feature overlay", "Feature boundaries", "Feature centroids"}
+                or layer.name
+                in {
+                    "Leiden clusters (all)",
+                    "Leiden cluster centroids",
+                    "Feature overlay",
+                    "Feature boundaries",
+                    "Feature centroids",
+                    "Feature threshold",
+                    "Segmentation comparison fields",
+                }
             ]
             if self.session.umap is not None:
                 self.session.umap.widget.setVisible(False)
