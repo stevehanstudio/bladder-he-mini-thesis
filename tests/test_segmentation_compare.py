@@ -214,7 +214,10 @@ def test_review_queue_is_deterministic():
     first = review_queue(bundle, "Random objects", seed=42)
     second = review_queue(bundle, "Random objects", seed=42)
     assert first == second
-    assert set(review_queue(bundle, "Unmatched objects")).issubset(set(bundle["objects"]["A"].label.astype(int)))
+    unmatched = review_queue(bundle, "Unmatched objects", reference="A", comparison="C")
+    assert any(item["experiment"] == "A" for item in unmatched)
+    rbc = review_queue(bundle, "Potential red-blood-cell-like objects", reference="B", comparison="C")
+    assert isinstance(rbc, list)
 
 
 def test_export_writes_native_png(tmp_path=None):

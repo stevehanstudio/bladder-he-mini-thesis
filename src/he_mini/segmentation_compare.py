@@ -461,68 +461,88 @@ def select_label_from_world(layer, world_position, masks: np.ndarray) -> int:
     return label_at_world(layer, world_position, masks)
 
 
-def review_queue(bundle: dict[str, Any], category: str, seed: int = 42) -> list[int]:
-    """Deterministic review lists based on Experiment A objects."""
-    objects = bundle["objects"]["A"].copy()
-    if objects.empty:
+def _queue_item(experiment: str, label: int) -> dict[str, int | str]:
+    return {"experiment": experiment, "label": int(label)}
+
+
+def review_queue(
+    bundle: dict[str, Any],
+    category: str,
+    seed: int = 42,
+    reference: str = DEFAULT_REFERENCE,
+    comparison: str = DEFAULT_COMPARISON,
+) -> list[dict[str, int | str]]:
+    """Deterministic review lists for the selected experiment pair."""
+    objects = bundle["objects"][reference].copy()
+    if objects.empty and category not in {"Unmatched objects", "Potential red-blood-cell-like objects"}:
         return []
-    labels = objects.label.astype(int).tolist()
-    ac = [correspondence(bundle, "A", "C", lab) for lab in labels]
-    ac_map = {item["reference_label"]: item for item in ac}
+    labels = objects.label.astype(int).tolist() if not objects.empty else []
+    pair_info = [correspondence(bundle, reference, comparison, lab) for lab in labels]
+    pair_map = {item["reference_label"]: item for item in pair_info}
     if category == "Random objects":
         rng = np.random.default_rng(seed)
         order = rng.permutation(labels).tolist()
-        return [int(x) for x in order]
+        return [_queue_item(reference, int(x)) for x in order]
     if category == "Small nuclear masks":
         cut = objects.equivalent_diameter_um.quantile(0.25)
-        return objects.loc[objects.equivalent_diameter_um <= cut, "label"].astype(int).tolist()
+        return [_queue_item(reference, int(x)) for x in objects.loc[objects.equivalent_diameter_um <= cut, "label"]]
     if category == "Large nuclear masks":
         cut = objects.equivalent_diameter_um.quantile(0.75)
-        return objects.loc[objects.equivalent_diameter_um >= cut, "label"].astype(int).tolist()
+        return [_queue_item(reference, int(x)) for x in objects.loc[objects.equivalent_diameter_um >= cut, "label"]]
     if category == "Elongated nuclear masks":
         cut = objects.eccentricity.quantile(0.75)
-        return objects.loc[objects.eccentricity >= cut, "label"].astype(int).tolist()
+        return [_queue_item(reference, int(x)) for x in objects.loc[objects.eccentricity >= cut, "label"]]
     if category == "Round nuclear masks":
         cut = objects.eccentricity.quantile(0.25)
-        return objects.loc[objects.eccentricity <= cut, "label"].astype(int).tolist()
+        return [_queue_item(reference, int(x)) for x in objects.loc[objects.eccentricity <= cut, "label"]]
     if category == "High A-C overlap":
-        chosen = [lab for lab, item in ac_map.items() if item["pair"] and item["pair"]["iou"] >= 0.5]
-        return sorted(chosen)
+        chosen = [lab for lab, item in pair_map.items() if item["pair"] and item["pair"]["iou"] >= 0.5]
+        return [_queue_item(reference, lab) for lab in sorted(chosen)]
     if category == "Low A-C overlap":
         chosen = []
-        for lab, item in ac_map.items():
+        for lab, item in pair_map.items():
             if item["iou_label"] is None:
                 chosen.append(lab)
             elif item["pair"] and item["pair"]["iou"] < 0.35:
                 chosen.append(lab)
-        return sorted(chosen)
+        return [_queue_item(reference, lab) for lab in sorted(chosen)]
     if category == "Large C expansion":
         chosen = [
             lab
-            for lab, item in ac_map.items()
+            for lab, item in pair_map.items()
             if item["pair"] and item["pair"]["equivalent_radial_expansion_um"] >= 0.8
         ]
-        return sorted(chosen)
+        return [_queue_item(reference, lab) for lab in sorted(chosen)]
     if category == "Minimal C expansion":
         chosen = [
             lab
-            for lab, item in ac_map.items()
+            for lab, item in pair_map.items()
             if item["pair"] and abs(item["pair"]["equivalent_radial_expansion_um"]) <= 0.2
         ]
-        return sorted(chosen)
+        return [_queue_item(reference, lab) for lab in sorted(chosen)]
     if category == "Potential merged objects":
-        return sorted(lab for lab, item in ac_map.items() if item["merge_split"] in {"merge", "complex", "split"})
+        return [
+            _queue_item(reference, lab)
+            for lab in sorted(lab for lab, item in pair_map.items() if item["merge_split"] in {"merge", "complex", "split"})
+        ]
     if category == "Potential red-blood-cell-like objects":
-        a_flags = set(bundle["objects"]["A"].loc[bundle["objects"]["A"].rbc_like, "label"].astype(int))
-        for exp in ("B", "C", "D"):
+        items = []
+        seen = set()
+        for exp in (reference, comparison):
             table = bundle["objects"][exp]
+            if table.empty:
+                continue
             for lab in table.loc[table.rbc_like, "label"].astype(int):
-                back = correspondence(bundle, exp, "A", int(lab))
-                if back["iou_label"] is not None:
-                    a_flags.add(int(back["iou_label"]))
-        return sorted(a_flags)
+                key = (exp, int(lab))
+                if key not in seen:
+                    items.append(_queue_item(exp, int(lab)))
+                    seen.add(key)
+        return items
     if category == "Unmatched objects":
-        return sorted(lab for lab, item in ac_map.items() if item["iou_label"] is None)
+        items = [_queue_item(reference, lab) for lab in sorted(lab for lab, item in pair_map.items() if item["iou_label"] is None)]
+        unmatched_cmp = bundle["matches"][pair_key(reference, comparison)]["unmatched_b"]
+        items.extend(_queue_item(comparison, int(lab)) for lab in unmatched_cmp)
+        return items
     raise ValueError(f"Unknown review category {category}")
 
 
@@ -583,10 +603,20 @@ def draw_scale_bar(rgb: np.ndarray, length_um: float = 10.0, mpp: float = MPP_UM
     return out
 
 
-def preview_panels(bundle: dict[str, Any], labels: dict[str, int | None], pad_um: float = 16.0) -> dict[str, np.ndarray]:
-    ref_label = labels.get("A") or next((labels[e] for e in EXPERIMENTS if labels.get(e)), None)
-    source = "A" if labels.get("A") else next(e for e in EXPERIMENTS if labels.get(e))
-    rec = lookup_object(bundle, source, int(ref_label)) if ref_label else None
+def _rgb_color(experiment: str) -> tuple[int, int, int]:
+    rgb = BOUNDARY_COLORS[experiment]
+    return tuple(int(round(c * 255)) for c in rgb)
+
+
+def preview_panels(
+    bundle: dict[str, Any],
+    labels: dict[str, int | None],
+    pad_um: float = 16.0,
+    reference: str = DEFAULT_REFERENCE,
+    comparison: str = DEFAULT_COMPARISON,
+) -> dict[str, np.ndarray]:
+    source = next((e for e in (reference, comparison, *EXPERIMENTS) if labels.get(e)), None)
+    rec = lookup_object(bundle, source, int(labels[source])) if source else None
     if rec is None:
         cy, cx = bundle["shape"][0] / 2, bundle["shape"][1] / 2
     else:
@@ -596,18 +626,18 @@ def preview_panels(bundle: dict[str, Any], labels: dict[str, int | None], pad_um
     rgb = bundle["rgb"][y0:y1, x0:x1]
     h = (bundle["stains"]["display_hematoxylin"][y0:y1, x0:x1] * 255).astype(np.uint8)
     e = (bundle["stains"]["display_eosin"][y0:y1, x0:x1] * 255).astype(np.uint8)
-    mask_a = bundle["masks"]["A"][y0:y1, x0:x1]
-    mask_c = bundle["masks"]["C"][y0:y1, x0:x1]
-    a_rgb = overlay_boundaries(rgb, mask_a, (0, 220, 255))
-    c_rgb = overlay_boundaries(rgb, mask_c, (255, 0, 220))
-    both = overlay_boundaries(a_rgb, mask_c, (255, 0, 220))
+    mask_ref = bundle["masks"][reference][y0:y1, x0:x1]
+    mask_cmp = bundle["masks"][comparison][y0:y1, x0:x1]
+    ref_rgb = overlay_boundaries(rgb, mask_ref, _rgb_color(reference))
+    cmp_rgb = overlay_boundaries(rgb, mask_cmp, _rgb_color(comparison))
+    both = overlay_boundaries(ref_rgb, mask_cmp, _rgb_color(comparison))
     return {
         "Original H&E": draw_scale_bar(rgb, mpp=bundle["mpp"]),
         "Hematoxylin": draw_scale_bar(np.stack([h, h, h], axis=-1), mpp=bundle["mpp"]),
         "Eosin": draw_scale_bar(np.stack([e, e, e], axis=-1), mpp=bundle["mpp"]),
-        "Experiment A boundary": draw_scale_bar(a_rgb, mpp=bundle["mpp"]),
-        "Experiment C boundary": draw_scale_bar(c_rgb, mpp=bundle["mpp"]),
-        "Combined A and C": draw_scale_bar(both, mpp=bundle["mpp"]),
+        f"Experiment {reference} boundary": draw_scale_bar(ref_rgb, mpp=bundle["mpp"]),
+        f"Experiment {comparison} boundary": draw_scale_bar(cmp_rgb, mpp=bundle["mpp"]),
+        f"Combined {reference} and {comparison}": draw_scale_bar(both, mpp=bundle["mpp"]),
     }
 
 
@@ -616,10 +646,12 @@ def export_comparison_figures(
     labels: dict[str, int | None],
     out_dir: Path | None = None,
     pad_um: float = 16.0,
+    reference: str = DEFAULT_REFERENCE,
+    comparison: str = DEFAULT_COMPARISON,
 ) -> dict[str, Path]:
     out_dir = export_dir(bundle["root"]) if out_dir is None else Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    source = "A" if labels.get("A") else next((e for e in EXPERIMENTS if labels.get(e)), None)
+    source = reference if labels.get(reference) else next((e for e in EXPERIMENTS if labels.get(e)), None)
     if source is None:
         rec_y, rec_x = bundle["shape"][0] / 2, bundle["shape"][1] / 2
         tag = "field"
@@ -630,25 +662,25 @@ def export_comparison_figures(
     pad_px = max(16, int(round(pad_um / bundle["mpp"])))
     y0, y1, x0, x1 = crop_bounds(rec_y, rec_x, bundle["shape"], pad_px)
     rgb = bundle["rgb"][y0:y1, x0:x1]
-    mask_a = bundle["masks"]["A"][y0:y1, x0:x1]
-    mask_c = bundle["masks"]["C"][y0:y1, x0:x1]
-    extras = additional_pixel_masks(mask_a, mask_c)
+    mask_ref = bundle["masks"][reference][y0:y1, x0:x1]
+    mask_cmp = bundle["masks"][comparison][y0:y1, x0:x1]
+    extras = additional_pixel_masks(mask_ref, mask_cmp)
     clean = draw_scale_bar(rgb, mpp=bundle["mpp"])
-    annotated = overlay_boundaries(rgb, mask_a, (0, 220, 255))
-    annotated = overlay_boundaries(annotated, mask_c, (255, 0, 220))
+    annotated = overlay_boundaries(rgb, mask_ref, _rgb_color(reference))
+    annotated = overlay_boundaries(annotated, mask_cmp, _rgb_color(comparison))
     extra = annotated.copy()
     extra[extras["comparison_only"].astype(bool)] = (
-        0.55 * extra[extras["comparison_only"].astype(bool)] + 0.45 * np.array([255, 0, 220])
+        0.55 * extra[extras["comparison_only"].astype(bool)] + 0.45 * np.array(_rgb_color(comparison))
     ).astype(np.uint8)
-    extra = overlay_boundaries(extra, mask_a, (0, 220, 255))
-    extra = overlay_boundaries(extra, mask_c, (255, 0, 220))
+    extra = overlay_boundaries(extra, mask_ref, _rgb_color(reference))
+    extra = overlay_boundaries(extra, mask_cmp, _rgb_color(comparison))
     annotated = draw_scale_bar(annotated, mpp=bundle["mpp"])
     extra = draw_scale_bar(extra, mpp=bundle["mpp"])
-    stem = f"{bundle['field']}_{tag}"
+    stem = f"{bundle['field']}_{reference}{comparison}_{tag}"
     paths = {
         "clean": out_dir / f"{stem}_he_clean.png",
-        "annotated": out_dir / f"{stem}_ac_boundaries.png",
-        "additional": out_dir / f"{stem}_additional_c_pixels.png",
+        "annotated": out_dir / f"{stem}_boundaries.png",
+        "additional": out_dir / f"{stem}_additional_pixels.png",
     }
     Image.fromarray(clean).save(paths["clean"])
     Image.fromarray(annotated).save(paths["annotated"])

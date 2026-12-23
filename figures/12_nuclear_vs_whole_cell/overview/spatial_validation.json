@@ -1,0 +1,126 @@
+{
+  "native_mpp_um": 0.263012,
+  "roi_size_px": {
+    "ROI_1": [
+      4096,
+      4096
+    ],
+    "ROI_2": [
+      4096,
+      4096
+    ]
+  },
+  "fields": [
+    {
+      "field_id": "F1",
+      "crop_id": "r1_dense_lymph",
+      "roi": "ROI_1",
+      "crop_shape": [
+        1024,
+        1024,
+        3
+      ],
+      "x_px": 1024,
+      "y_px": 3072,
+      "exact_match": true,
+      "max_abs_diff": 0,
+      "swapped_xy_match": false
+    },
+    {
+      "field_id": "F2",
+      "crop_id": "r1_epithelial_vessel",
+      "roi": "ROI_1",
+      "crop_shape": [
+        1024,
+        1024,
+        3
+      ],
+      "x_px": 1024,
+      "y_px": 1024,
+      "exact_match": true,
+      "max_abs_diff": 0,
+      "swapped_xy_match": true
+    },
+    {
+      "field_id": "F3",
+      "crop_id": "r1_sparse_rbc",
+      "roi": "ROI_1",
+      "crop_shape": [
+        1024,
+        1024,
+        3
+      ],
+      "x_px": 0,
+      "y_px": 0,
+      "exact_match": true,
+      "max_abs_diff": 0,
+      "swapped_xy_match": true
+    },
+    {
+      "field_id": "F4",
+      "crop_id": "r2_dense_fold",
+      "roi": "ROI_2",
+      "crop_shape": [
+        1024,
+        1024,
+        3
+      ],
+      "x_px": 2048,
+      "y_px": 1024,
+      "exact_match": true,
+      "max_abs_diff": 0,
+      "swapped_xy_match": false
+    },
+    {
+      "field_id": "F5",
+      "crop_id": "r2_mixed_nuclei",
+      "roi": "ROI_2",
+      "crop_shape": [
+        1024,
+        1024,
+        3
+      ],
+      "x_px": 2048,
+      "y_px": 2048,
+      "exact_match": true,
+      "max_abs_diff": 0,
+      "swapped_xy_match": true
+    },
+    {
+      "field_id": "F6",
+      "crop_id": "r2_stroma_sparse",
+      "roi": "ROI_2",
+      "crop_shape": [
+        1024,
+        1024,
+        3
+      ],
+      "x_px": 0,
+      "y_px": 3072,
+      "exact_match": true,
+      "max_abs_diff": 0,
+      "swapped_xy_match": false
+    }
+  ],
+  "discrepancies": [],
+  "coverage": [
+    {
+      "roi_id": "ROI_1",
+      "n_fields": 3,
+      "union_px": 3145728,
+      "roi_px": 16777216,
+      "overlap_px": 0,
+      "coverage_pct": 18.75,
+      "fields_overlap": false
+    },
+    {
+      "roi_id": "ROI_2",
+      "n_fields": 3,
+      "union_px": 3145728,
+      "roi_px": 16777216,
+      "overlap_px": 0,
+      "coverage_pct": 18.75,
+      "fields_overlap": false
+    }
+  ]
+}

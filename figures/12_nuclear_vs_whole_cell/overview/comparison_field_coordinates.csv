@@ -1,0 +1,7 @@
+field_id,crop_id,parent_roi,descriptive_name,x_px,y_px,width_px,height_px,width_um,height_um
+F1,r1_dense_lymph,ROI_1,Dense lymphocyte-like region,1024,3072,1024,1024,269.324288,269.324288
+F2,r1_epithelial_vessel,ROI_1,Epithelial-like and vascular region,1024,1024,1024,1024,269.324288,269.324288
+F3,r1_sparse_rbc,ROI_1,Blood-rich region,0,0,1024,1024,269.324288,269.324288
+F4,r2_dense_fold,ROI_2,Suspected tissue-fold region,2048,1024,1024,1024,269.324288,269.324288
+F5,r2_mixed_nuclei,ROI_2,Mixed nuclear morphology,2048,2048,1024,1024,269.324288,269.324288
+F6,r2_stroma_sparse,ROI_2,Sparse stromal-like region,0,3072,1024,1024,269.324288,269.324288

@@ -283,6 +283,84 @@ def add_cluster_layers(
     return names
 
 
+COMPARISON_FIELD_LAYER = "Segmentation comparison fields"
+
+
+def add_comparison_field_layer(viewer, bundle: dict[str, Any]) -> None:
+    """Optional ROI overlay of the three Notebook 12 comparison fields."""
+    from he_mini.spatial_overview import napari_rectangles
+
+    shapes, labels, colors = napari_rectangles(bundle["roi_id"])
+    viewer.add_shapes(
+        shapes,
+        shape_type="polygon",
+        edge_color=colors,
+        face_color="transparent",
+        edge_width=8,
+        name=COMPARISON_FIELD_LAYER,
+        visible=False,
+        scale=(bundle["mpp"], bundle["mpp"]),
+        text={"string": labels, "color": "white", "size": 14},
+    )
+
+
+def zoom_to_comparison_field(viewer, bundle: dict[str, Any], field_id: str) -> None:
+    from he_mini.spatial_overview import FIELD_SIZE, field_by_id, field_xy40
+
+    spec = field_by_id(field_id)
+    if spec["roi"] != bundle["roi_id"]:
+        raise ValueError(f"{field_id} belongs to {spec['roi']}, not {bundle['roi_id']}")
+    x, y = field_xy40(spec)
+    mpp = float(bundle["mpp"])
+    viewer.camera.center = ((y + FIELD_SIZE / 2.0) * mpp, (x + FIELD_SIZE / 2.0) * mpp)
+    viewer.camera.zoom = 1.6
+
+
+class FieldNavigationDock:
+    def __init__(self, session):
+        from qtpy.QtWidgets import QComboBox, QLabel, QPushButton, QVBoxLayout, QWidget
+
+        from he_mini.spatial_overview import fields_for_roi
+
+        self.session = session
+        self.widget = QWidget()
+        layout = QVBoxLayout()
+        layout.addWidget(QLabel("Comparison fields on this ROI"))
+        self.field_box = QComboBox()
+        self.field_box.addItem("Full ROI")
+        for spec in fields_for_roi(session.bundle["roi_id"]):
+            self.field_box.addItem(f"{spec['field_id']} — {spec['short_name']}")
+        show = QPushButton("Show field boxes")
+        reset = QPushButton("Reset to full ROI")
+        layout.addWidget(self.field_box)
+        layout.addWidget(show)
+        layout.addWidget(reset)
+        self.widget.setLayout(layout)
+        self.field_box.currentIndexChanged.connect(self._on_field)
+        show.clicked.connect(self._show_boxes)
+        reset.clicked.connect(self.reset_full_roi)
+
+    def _show_boxes(self) -> None:
+        if COMPARISON_FIELD_LAYER in self.session.viewer.layers:
+            self.session.viewer.layers[COMPARISON_FIELD_LAYER].visible = True
+
+    def _on_field(self, index: int) -> None:
+        if index <= 0:
+            self.reset_full_roi()
+            return
+        from he_mini.spatial_overview import fields_for_roi
+
+        spec = fields_for_roi(self.session.bundle["roi_id"])[index - 1]
+        self._show_boxes()
+        zoom_to_comparison_field(self.session.viewer, self.session.bundle, spec["field_id"])
+
+    def reset_full_roi(self) -> None:
+        self.field_box.blockSignals(True)
+        self.field_box.setCurrentIndex(0)
+        self.field_box.blockSignals(False)
+        self.session.viewer.reset_view()
+
+
 def add_roi_layers(viewer, bundle: dict[str, Any], experiment: str = "C") -> dict[str, Any]:
     rgb = bundle["rgb"]
     masks = bundle["masks"]
@@ -366,6 +444,7 @@ def add_roi_layers(viewer, bundle: dict[str, Any], experiment: str = "C") -> dic
         scale=scale,
     )
     viewer.add_labels(qc_label_image(masks, bundle["features"]), name="QC flags", visible=False, scale=scale)
+    add_comparison_field_layer(viewer, bundle)
     viewer.scale_bar.visible = True
     viewer.scale_bar.unit = "um"
     _raise_layers(viewer, ["Nuclear boundaries", "Nuclear boundaries (black)", "Tissue outline"])
@@ -1357,6 +1436,8 @@ def build_viewer(
     controls = ClusterControl(session)
     viewer.window.add_dock_widget(scrollable_dock(inspector.widget), name="Nucleus inspector", area="right")
     viewer.window.add_dock_widget(scrollable_dock(controls.widget), name="Leiden controls", area="right")
+    field_nav = FieldNavigationDock(session)
+    viewer.window.add_dock_widget(scrollable_dock(field_nav.widget, min_width=240, min_height=140), name="Comparison fields", area="right")
     add_umap_dock(viewer, bundle, inspector, experiment=experiment)
     try:
         from he_mini.napari_features import FeatureExplorer

@@ -15,6 +15,7 @@ import pandas as pd
 from he_mini.coordinates import MPP_UM, data_yx_to_world
 from he_mini.napari_viewer import _require_napari, fit_viewer_to_screen, scrollable_dock
 from he_mini.paths import project_root
+from he_mini.spatial_overview import parent_roi_overview
 from he_mini.segmentation_compare import (
     BOUNDARY_COLORS,
     DEFAULT_COMPARISON,
@@ -50,9 +51,9 @@ LAYER_HE = "Separated H&E composite (display)"
 LAYER_B_IN = "Experiment B Cellpose input [H,H,H]"
 LAYER_C_IN = "Experiment C Cellpose input [H,E,0]"
 LAYER_D_IN = "Experiment D Cellpose input [H,0,0]"
-LAYER_SHARED = "Shared A and C pixels"
-LAYER_C_ONLY = "Additional pixels captured by C"
-LAYER_A_ONLY = "Pixels captured only by A"
+LAYER_SHARED = "Shared reference and comparison pixels"
+LAYER_C_ONLY = "Additional pixels captured by comparison"
+LAYER_A_ONLY = "Pixels captured only by reference"
 LAYER_RBC = "Potential red-blood-cell-like detections"
 LAYER_UNMATCHED = "Unmatched objects"
 LAYER_MERGE = "Potential merges and splits"
@@ -97,8 +98,9 @@ class CompareSession:
         self.selected_label = 0
         self.review_category = "Random objects"
         self.review_index = 0
+        self.follow_selection = False
         self.bundle = load_field_bundle(field, self.root)
-        self.queue = review_queue(self.bundle, self.review_category)
+        self.queue = review_queue(self.bundle, self.review_category, reference=self.reference, comparison=self.comparison)
         self._updating = False
         self.dock = None
 
@@ -116,7 +118,9 @@ class CompareSession:
         self.field = field
         self.bundle = load_field_bundle(field, self.root)
         self.selected_label = 0
-        self.queue = review_queue(self.bundle, self.review_category)
+        self.queue = review_queue(
+            self.bundle, self.review_category, reference=self.reference, comparison=self.comparison
+        )
         self.review_index = 0
         self.refresh_layers()
         if reset_camera:
@@ -131,10 +135,19 @@ class CompareSession:
         camera = (tuple(self.viewer.camera.center), float(self.viewer.camera.zoom))
         self.reference = reference
         self.comparison = comparison
+        self.queue = review_queue(
+            self.bundle, self.review_category, reference=self.reference, comparison=self.comparison
+        )
+        self.review_index = 0
         self.refresh_comparison_layers()
+        for exp in EXPERIMENTS:
+            name = boundary_layer_name(exp)
+            if name in self.viewer.layers:
+                self.viewer.layers[name].visible = exp in {reference, comparison}
         self.viewer.camera.center = camera[0]
         self.viewer.camera.zoom = camera[1]
         if self.dock is not None:
+            self.dock.sync_boundary_boxes()
             self.dock.refresh_inspector()
 
     def refresh_layers(self) -> None:
@@ -180,7 +193,7 @@ class CompareSession:
             self._updating = False
 
     def refresh_comparison_layers(self) -> None:
-        extras = additional_pixel_masks(self.bundle["masks"]["A"], self.bundle["masks"]["C"])
+        extras = additional_pixel_masks(self.bundle["masks"][self.reference], self.bundle["masks"][self.comparison])
         mapping = {
             LAYER_SHARED: extras["shared"],
             LAYER_C_ONLY: extras["comparison_only"],
@@ -287,33 +300,50 @@ class CompareSession:
         self.selected_label = int(label)
         self.refresh_selection_layer()
         if self.dock is not None:
+            self.dock.clear_note_text()
             self.dock.refresh_inspector()
+        if self.follow_selection and label > 0:
+            rec = lookup_object(self.bundle, source, int(label))
+            if rec is not None:
+                layer = self.viewer.layers[mask_layer_name(source)]
+                world = data_yx_to_world(layer, rec.centroid_y, rec.centroid_x)
+                zoom = float(self.viewer.camera.zoom)
+                self.viewer.camera.center = tuple(np.asarray(world).reshape(-1)[-2:])
+                self.viewer.camera.zoom = zoom
         return int(label)
 
-    def select_reference_label(self, label: int) -> None:
-        self.selected_source = "A"
+    def select_review_item(self, experiment: str, label: int, follow: bool | None = None) -> None:
+        self.selected_source = experiment
         self.selected_label = int(label)
-        rec = lookup_object(self.bundle, "A", int(label))
+        rec = lookup_object(self.bundle, experiment, int(label))
         self.refresh_selection_layer()
-        if rec is not None:
-            layer = self.viewer.layers[mask_layer_name("A")]
-            # Keep zoom. Do not recenter automatically.
-            _ = data_yx_to_world(layer, rec.centroid_y, rec.centroid_x)
+        should_follow = self.follow_selection if follow is None else follow
+        if rec is not None and should_follow:
+            layer = self.viewer.layers[mask_layer_name(experiment)]
+            world = data_yx_to_world(layer, rec.centroid_y, rec.centroid_x)
+            zoom = float(self.viewer.camera.zoom)
+            self.viewer.camera.center = tuple(np.asarray(world).reshape(-1)[-2:])
+            self.viewer.camera.zoom = zoom
         if self.dock is not None:
+            self.dock.clear_note_text()
             self.dock.refresh_inspector()
 
     def step_review(self, delta: int) -> None:
         if not self.queue:
             return
         self.review_index = (self.review_index + int(delta)) % len(self.queue)
-        self.select_reference_label(self.queue[self.review_index])
+        item = self.queue[self.review_index]
+        self.select_review_item(str(item["experiment"]), int(item["label"]))
 
     def set_review_category(self, category: str) -> None:
         self.review_category = category
-        self.queue = review_queue(self.bundle, category)
+        self.queue = review_queue(
+            self.bundle, category, reference=self.reference, comparison=self.comparison
+        )
         self.review_index = 0
         if self.queue:
-            self.select_reference_label(self.queue[0])
+            item = self.queue[0]
+            self.select_review_item(str(item["experiment"]), int(item["label"]))
         elif self.dock is not None:
             self.dock.refresh_inspector()
 
@@ -353,7 +383,7 @@ def add_compare_layers(viewer, session: CompareSession) -> None:
             opacity=session.mask_opacity,
             scale=scale,
         )
-    extras = additional_pixel_masks(bundle["masks"]["A"], bundle["masks"]["C"])
+    extras = additional_pixel_masks(bundle["masks"][session.reference], bundle["masks"][session.comparison])
     viewer.add_labels(extras["shared"], name=LAYER_SHARED, visible=False, opacity=0.45, scale=scale)
     viewer.add_labels(extras["comparison_only"], name=LAYER_C_ONLY, visible=False, opacity=0.45, scale=scale)
     viewer.add_labels(extras["reference_only"], name=LAYER_A_ONLY, visible=False, opacity=0.45, scale=scale)
@@ -454,9 +484,12 @@ class CompareDock:
         self.show_extra = QCheckBox("Show additional pixels")
         self.show_unmatched = QCheckBox("Show unmatched objects")
         self.show_rbc = QCheckBox("Show potential red blood cell detections")
+        self.follow_box = QCheckBox("Follow selection")
+        self.follow_box.setChecked(False)
         layout.addWidget(self.show_extra)
         layout.addWidget(self.show_unmatched)
         layout.addWidget(self.show_rbc)
+        layout.addWidget(self.follow_box)
 
         btn_row = QHBoxLayout()
         self.reset_btn = QPushButton("Reset view")
@@ -494,6 +527,13 @@ class CompareDock:
         layout.addWidget(self.preview)
         layout.addWidget(self.enlarge_btn)
 
+        self.overview_toggle = QCheckBox("Show parent ROI overview")
+        self.overview_toggle.setChecked(True)
+        self.overview = QLabel()
+        self.overview.setMinimumHeight(140)
+        layout.addWidget(self.overview_toggle)
+        layout.addWidget(self.overview)
+
         self.note_box = QComboBox()
         self.note_box.addItems(list(REVIEW_CATEGORIES))
         self.note_text = QTextEdit()
@@ -528,6 +568,8 @@ class CompareDock:
         self.show_extra.toggled.connect(self._toggle_extra)
         self.show_unmatched.toggled.connect(lambda v: self._toggle(LAYER_UNMATCHED, v))
         self.show_rbc.toggled.connect(lambda v: self._toggle(LAYER_RBC, v))
+        self.follow_box.toggled.connect(self._on_follow)
+        self.overview_toggle.toggled.connect(self._on_overview)
         self.reset_btn.clicked.connect(session.viewer.reset_view)
         self.clear_btn.clicked.connect(session.clear_selection)
         self.review_box.currentTextChanged.connect(session.set_review_category)
@@ -546,6 +588,33 @@ class CompareDock:
     def _toggle_extra(self, visible: bool) -> None:
         for name in (LAYER_SHARED, LAYER_C_ONLY, LAYER_A_ONLY):
             self._toggle(name, visible)
+
+    def _on_follow(self, checked: bool) -> None:
+        self.session.follow_selection = bool(checked)
+
+    def _on_overview(self, checked: bool) -> None:
+        self.overview.setVisible(bool(checked))
+        if checked:
+            self._update_overview()
+
+    def clear_note_text(self) -> None:
+        self.note_text.blockSignals(True)
+        self.note_text.clear()
+        self.note_text.blockSignals(False)
+
+    def sync_boundary_boxes(self) -> None:
+        mapping = {"A": self.bound_a, "B": self.bound_b, "C": self.bound_c, "D": self.bound_d}
+        for exp, box in mapping.items():
+            box.blockSignals(True)
+            box.setChecked(exp in {self.session.reference, self.session.comparison})
+            box.blockSignals(False)
+
+    def _update_overview(self) -> None:
+        if not self.overview_toggle.isChecked():
+            return
+        rgb = parent_roi_overview(self.session.field, self.session.root)
+        qimg = self.QImage(rgb.data, rgb.shape[1], rgb.shape[0], 3 * rgb.shape[1], self.QImage.Format_RGB888)
+        self.overview.setPixmap(self.QPixmap.fromImage(qimg.copy()).scaledToWidth(260))
 
     def _on_field(self, field: str) -> None:
         if field and field != self.session.field:
@@ -574,6 +643,8 @@ class CompareDock:
         self.field_box.setCurrentText(self.session.field)
         self.field_box.blockSignals(False)
         self.sync_pair_boxes()
+        self.sync_boundary_boxes()
+        self._update_overview()
         self.refresh_inspector()
 
     def refresh_inspector(self) -> None:
@@ -588,10 +659,11 @@ class CompareDock:
         ref_label = labels.get(self.session.reference)
         if ref_label:
             pair = pairwise_summary(self.session.bundle, self.session.reference, self.session.comparison, int(ref_label))
+        elif self.session.selected_label > 0 and self.session.selected_source == self.session.comparison:
+            pair = {name: "N/A" for name in pairwise_summary(self.session.bundle, self.session.reference, self.session.comparison, 1)}
+            pair["Matching status"] = "unmatched comparison object"
         else:
-            pair = {k: "N/A" for k in pairwise_summary(self.session.bundle, "A", "C", 1)}
-            if self.session.selected_label <= 0:
-                pair = {name: "N/A" for name in pair}
+            pair = {name: "N/A" for name in pairwise_summary(self.session.bundle, self.session.reference, self.session.comparison, 1)}
         self.pair_table.setRowCount(len(pair))
         for i, (name, value) in enumerate(pair.items()):
             self.pair_table.setItem(i, 0, QTableWidgetItem(name))
@@ -620,7 +692,9 @@ class CompareDock:
             self.preview.setText("Select an object to preview")
             self._preview_canvas = None
             return
-        panels = preview_panels(self.session.bundle, labels)
+        panels = preview_panels(
+            self.session.bundle, labels, reference=self.session.reference, comparison=self.session.comparison
+        )
         pix, canvas = self._pixmap_from_panels(panels)
         self._preview_canvas = canvas
         self.preview.setPixmap(pix.scaledToWidth(320))
@@ -632,7 +706,14 @@ class CompareDock:
         dialog.setWindowTitle("Magnified comparison preview")
         layout = __import__("qtpy.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout()
         label = self.QLabel()
-        pix, _ = self._pixmap_from_panels(preview_panels(self.session.bundle, self.session.selected_labels()))
+        pix, _ = self._pixmap_from_panels(
+            preview_panels(
+                self.session.bundle,
+                self.session.selected_labels(),
+                reference=self.session.reference,
+                comparison=self.session.comparison,
+            )
+        )
         label.setPixmap(pix)
         layout.addWidget(label)
         dialog.setLayout(layout)
@@ -655,7 +736,12 @@ class CompareDock:
         self.status.setText(f"Saved exploratory QC note to {path}")
 
     def _export(self, clean_only: bool) -> None:
-        paths = export_comparison_figures(self.session.bundle, self.session.selected_labels())
+        paths = export_comparison_figures(
+            self.session.bundle,
+            self.session.selected_labels(),
+            reference=self.session.reference,
+            comparison=self.session.comparison,
+        )
         if clean_only:
             self.status.setText(f"Saved {paths['clean'].name}")
         else:

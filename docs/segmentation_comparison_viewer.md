@@ -27,12 +27,14 @@ Display-only hematoxylin and eosin maps are contrast-adjusted for viewing. The E
 1. Choose a field and an experiment pair. The default pair is A versus C.
 2. Click a nucleus. The inspector shows A-D measurements and pairwise IoU and containment values.
 3. Missing matches appear as N/A. Ambiguous matches are labeled. Correspondence is not forced.
-4. Use Next and Previous to walk a review filter.
-5. Optional QC notes are saved under `results/annotations/segmentation_review/`. They are not Random Forest labels.
+4. Use Next and Previous to walk a review filter. Unmatched and red-blood-cell-like filters include objects from the selected comparison experiment, even when no Experiment A mask is present.
+5. Turn on **Follow selection** to center Next/Previous objects while keeping the current zoom.
+6. Optional QC notes are saved under `results/annotations/segmentation_review/`. They are not Random Forest labels. The note box clears when the selected object changes.
+7. The parent-ROI overview shows where the current field sits inside ROI 1 or ROI 2.
 
 ## Export
 
-**Export clean H&E** writes the selected crop without boundaries. **Export comparison** writes A/C boundary and additional-C-pixel figures. Files are saved in `figures/12_nuclear_vs_whole_cell/napari_examples/`.
+**Export clean H&E** writes the selected crop without boundaries. **Export comparison** writes boundary and additional-pixel figures for the currently selected experiment pair. Files are saved in `figures/12_nuclear_vs_whole_cell/napari_examples/`.
 
 ## Manual GUI checklist
 
@@ -42,7 +44,8 @@ Display-only hematoxylin and eosin maps are contrast-adjusted for viewing. The E
 4. Change field and confirm the image and masks update together.
 5. Click a nucleus and confirm the highlight surrounds the object under the cursor.
 6. Confirm unmatched objects show N/A rather than a forced partner.
-7. Turn on additional C pixels and confirm the extra region sits outside the A mask.
+7. Turn on additional pixels and confirm the extra region follows the selected comparison pair.
+12. In the full-ROI viewer, show **Segmentation comparison fields**, zoom to one field, then reset to the full ROI.
 8. Open the blood-rich field preset and inspect lumen detections.
 9. Save a review note and confirm it is not written into the formal annotation table.
 10. Export a clean crop and a comparison figure.

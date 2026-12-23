@@ -1,0 +1,3 @@
+roi_id,n_fields,union_px,roi_px,overlap_px,coverage_pct,fields_overlap
+ROI_1,3,3145728,16777216,0,18.75,False
+ROI_2,3,3145728,16777216,0,18.75,False

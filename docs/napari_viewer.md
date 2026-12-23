@@ -71,6 +71,8 @@ The viewer opens the native 40x H&E image with black nuclear outlines and one co
 
 **Nuclear boundaries (black)** are the outer outlines of the filtered Cellpose nuclei. Black is the default overlay on the light H&E image. **Nuclear boundaries** is the same outline in yellow, which is easier to see when the H&E layer is off and the canvas is dark. The Leiden controls checkbox **Show boundaries** toggles the black overlay.
 
+**Segmentation comparison fields** is an optional Shapes layer with the three Notebook 12 field boxes for the open ROI. It starts hidden. The **Comparison fields** dock can show the boxes, zoom to F1-F6, and reset to the full ROI.
+
 Each Leiden cluster has its own layer, named `Cluster 0`, `Cluster 1`, and so on. The colors match the UMAP and notebook figures. Hide a cluster layer to remove that group from the overlay. **Leiden clusters (all)** is the combined overlay and starts hidden. Cluster controls can also filter Experiment A, B, or C. Cluster numbers are not comparable across experiments.
 
 Changing the experiment updates the cluster layers, combined overlay, centroid colors, UMAP coordinates, UMAP colors, cluster list, inspector cluster field, and UMAP title.

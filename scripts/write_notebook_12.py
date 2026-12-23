@@ -27,6 +27,7 @@ This notebook asks why a separated hematoxylin-and-eosin input produced larger C
 
 ## Table of contents
 
+0. [Spatial sampling overview](#12.0-spatial-sampling-overview)
 1. [Input representations](#12.1-input-representations)
 2. [Four segmentation experiments](#12.2-four-segmentation-experiments)
 3. [Diameter comparison](#12.3-diameter-comparison)
@@ -36,6 +37,37 @@ This notebook asks why a separated hematoxylin-and-eosin input produced larger C
 7. [Blood-rich field](#12.7-blood-rich-field)
 8. [Conclusions](#12.8-conclusions)
 9. [Interactive comparison viewer](#12.9-interactive-comparison-viewer)
+"""),
+    md("""
+## 12.0 Spatial sampling overview
+
+The primary morphological analysis uses two complete native 40x ROIs. The segmentation experiments in this notebook use six smaller fields cropped from those ROIs. The smaller fields keep Cellpose comparisons practical while still covering distinct tissue appearances.
+
+The verified whole-slide image is 113415 × 87668 pixels at 0.263012 µm/pixel, or about 29.83 × 23.06 mm. Each ROI is 4096 × 4096 pixels, about 1077 × 1077 µm. Each comparison field is 1024 × 1024 pixels, about 269 × 269 µm.
+
+The six fields were selected visually for the earlier resolution comparison. Their names describe appearance only. They have not been confirmed by a pathologist.
+
+![Whole-slide ROI overview](../figures/12_nuclear_vs_whole_cell/overview/previews/01_whole_slide_roi_overview.png)
+
+ROI 1 is cyan and ROI 2 is orange. The two ROIs do not overlap.
+
+![Comparison field locations](../figures/12_nuclear_vs_whole_cell/overview/previews/02_roi_comparison_field_locations.png)
+
+![Six-field montage](../figures/12_nuclear_vs_whole_cell/overview/previews/03_six_field_montage.png)
+
+The six comparison fields do not overlap within either ROI. F4 and F5 share an edge but no pixels. The union of the three field boxes covers 18.75% of each ROI.
+"""),
+    code("""
+from pathlib import Path
+import sys
+from IPython.display import display
+
+ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+sys.path.insert(0, str(ROOT / "src"))
+from he_mini.spatial_overview import coverage_table, field_table
+
+display(field_table().round(2))
+display(coverage_table().round(2))
 """),
     md("""
 ## 12.1 Input representations

@@ -66,6 +66,8 @@ def check_viewer(roi_id: str, experiment: str) -> dict:
         assert "Nuclear boundaries (black)" in names
         assert "Instance masks" in names
         assert "Selected nucleus outline" in names
+        assert "Segmentation comparison fields" in names
+        assert viewer.layers["Segmentation comparison fields"].visible is False
         assert cluster_layer_name(cluster_id) in names
         tissue_layer = viewer.layers["Tissue mask"]
         boundary_layer = viewer.layers["Nuclear boundaries"]
