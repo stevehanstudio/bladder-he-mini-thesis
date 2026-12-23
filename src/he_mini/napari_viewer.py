@@ -843,7 +843,7 @@ class UMAPDock:
         self.session = session
         self.bundle = session.bundle
         self.widget = QWidget()
-        self.widget.setMinimumSize(520, 560)
+        self.widget.setMinimumSize(360, 280)
         layout = QVBoxLayout()
         self.status = QLabel("UMAP")
         self.fig = Figure(figsize=(6.2, 5.4))
@@ -1144,13 +1144,52 @@ class UMAPDock:
         self.session.select_label(labels[0], center=False, source="umap", extra_labels=labels)
 
 
+def scrollable_dock(widget, min_width: int = 320, min_height: int = 180):
+    """Wrap a tall dock so its contents can scroll instead of forcing window height."""
+    from qtpy.QtCore import Qt
+    from qtpy.QtWidgets import QScrollArea
+
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setWidget(widget)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+    scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+    scroll.setMinimumWidth(min_width)
+    scroll.setMinimumHeight(min_height)
+    return scroll
+
+
+def fit_viewer_to_screen(viewer) -> None:
+    """Keep the napari window inside the current display's available area."""
+    try:
+        from qtpy.QtWidgets import QApplication
+    except Exception:
+        return
+    window = getattr(viewer.window, "_qt_window", None)
+    if window is None:
+        return
+    screen = window.screen() or QApplication.primaryScreen()
+    if screen is None:
+        return
+    available = screen.availableGeometry()
+    margin = 24
+    max_w = max(640, available.width() - margin)
+    max_h = max(480, available.height() - margin)
+    window.setMinimumSize(640, 480)
+    width = min(max(window.width(), 1100), max_w)
+    height = min(max(window.height(), 800), max_h)
+    x = available.x() + max(0, (available.width() - width) // 2)
+    y = available.y() + max(0, (available.height() - height) // 2)
+    window.setGeometry(x, y, width, height)
+
+
 def add_umap_dock(viewer, bundle: dict[str, Any], inspector: NucleusInspector, experiment: str = "C"):
     try:
         session = inspector.session
         dock = UMAPDock(session)
     except Exception:
         return None
-    viewer.window.add_dock_widget(dock.widget, name="UMAP", area="right")
+    viewer.window.add_dock_widget(scrollable_dock(dock.widget, min_width=360, min_height=220), name="UMAP", area="right")
     return dock.canvas
 
 
@@ -1162,16 +1201,29 @@ def build_viewer(roi_id: str = "ROI_1", experiment: str = "C", show: bool = True
     session = ViewerSession(viewer, bundle, experiment=experiment)
     inspector = NucleusInspector(session)
     controls = ClusterControl(session)
-    viewer.window.add_dock_widget(inspector.widget, name="Nucleus inspector", area="right")
-    viewer.window.add_dock_widget(controls.widget, name="Leiden controls", area="right")
+    viewer.window.add_dock_widget(scrollable_dock(inspector.widget), name="Nucleus inspector", area="right")
+    viewer.window.add_dock_widget(scrollable_dock(controls.widget), name="Leiden controls", area="right")
     add_umap_dock(viewer, bundle, inspector, experiment=experiment)
     try:
         from he_mini.napari_features import FeatureExplorer
 
         explorer = FeatureExplorer(session)
-        viewer.window.add_dock_widget(explorer.widget, name="Nuclear Feature Explorer", area="right")
+        viewer.window.add_dock_widget(
+            scrollable_dock(explorer.widget, min_width=340, min_height=220),
+            name="Nuclear Feature Explorer",
+            area="right",
+        )
     except Exception as exc:
         print("Nuclear Feature Explorer unavailable:", type(exc).__name__, exc)
+    fit_viewer_to_screen(viewer)
+    if show:
+        try:
+            from qtpy.QtCore import QTimer
+
+            QTimer.singleShot(0, lambda: fit_viewer_to_screen(viewer))
+            QTimer.singleShot(250, lambda: fit_viewer_to_screen(viewer))
+        except Exception:
+            pass
     _SESSIONS[viewer] = session
     return viewer
 

@@ -82,7 +82,8 @@ class FeatureExplorer:
         self.roi_table = attach_stability_columns(self.bundle["clustered"], self.root)
         self.bundle["clustered"] = self.roi_table
         self.widget = QWidget()
-        self.widget.setMinimumWidth(360)
+        self.widget.setMinimumWidth(320)
+        self.widget.setMinimumHeight(240)
         layout = QVBoxLayout()
         form = QFormLayout()
         self.group = QComboBox()

@@ -26,6 +26,8 @@ python scripts/launch_napari.py --both --experiment C
 
 `--both` opens the two ROIs in separate windows. The ROIs are not concatenated.
 
+The viewer now fits the window to the current display. Tall docks scroll internally, so the window can be resized vertically and maximized even when several right-hand panels are open. Close and relaunch the viewer to pick up this layout change.
+
 A non-GUI mapping check:
 
 ```bash
