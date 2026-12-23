@@ -1,0 +1,680 @@
+{
+  "annotation": [
+    {
+      "roi_id": "ROI_1",
+      "sample_set": "pilot_random",
+      "n_queue": 50,
+      "startup": {
+        "object_id": "ROI_1_9346",
+        "expected_id": "ROI_1_9346",
+        "index": 0,
+        "expected_index": 0,
+        "label": 9346,
+        "selected_label": 9346,
+        "outline_pixels": 42,
+        "mask_pixels": 163,
+        "camera_delta": [
+          0.0,
+          0.0
+        ],
+        "camera_ok": true,
+        "zoom": 13.325,
+        "fov_um": 80.0,
+        "outline_visible": true,
+        "preview_match": [
+          true,
+          42,
+          42,
+          1.0
+        ],
+        "id_ok": true,
+        "title": "Bladder H&E \u2014 Manual Nuclear Annotation \u2014 ROI 1 \u2014 Pilot \u2014 Pass 1",
+        "docks": [
+          "Manual annotation"
+        ],
+        "layer_names": [
+          "Original RGB H&E",
+          "Instance masks",
+          "All nuclear boundaries",
+          "Selected nucleus fill",
+          "Selected nucleus outline"
+        ],
+        "visible_layers": [
+          "Original RGB H&E",
+          "Selected nucleus outline"
+        ],
+        "window_size": [
+          1500,
+          920
+        ],
+        "canvas_size": [
+          1066,
+          861
+        ],
+        "scale_bar": true,
+        "scale_unit": "um",
+        "morphology_preselected": false,
+        "qc_preselected": false,
+        "forbidden_hits": [],
+        "layer_list_visible": false,
+        "layer_controls_visible": false,
+        "save_without_fields": "Select morphology and segmentation QC before saving.",
+        "annotations_written": false,
+        "screenshot": "/home/steve/Projects/OmicsLogic/Applied Computational Pathology Workshop 2/mini_thesis/figures/10_manual_annotation/interface_review/ROI_1_pilot_random_startup.png"
+      },
+      "hide_restore": {
+        "hidden_visible": false,
+        "restored_visible": true,
+        "same_boundary": true
+      },
+      "zoom_pan": {
+        "zoomed": true,
+        "panned_away": true,
+        "recentered_delta": [
+          0.0,
+          0.0
+        ]
+      },
+      "shortcuts": {
+        "typing_detected": true,
+        "blocked_while_typing": true,
+        "selected_after_shortcut": "small_round_dark",
+        "enter_without_qc": "Select morphology and segmentation QC before saving."
+      },
+      "navigation": [
+        {
+          "object_id": "ROI_1_9346",
+          "expected_id": "ROI_1_9346",
+          "index": 0,
+          "expected_index": 0,
+          "label": 9346,
+          "selected_label": 9346,
+          "outline_pixels": 42,
+          "mask_pixels": 163,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            42,
+            42,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_3938",
+          "expected_id": "ROI_1_3938",
+          "index": 1,
+          "expected_index": 1,
+          "label": 3938,
+          "selected_label": 3938,
+          "outline_pixels": 56,
+          "mask_pixels": 249,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            56,
+            56,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_845",
+          "expected_id": "ROI_1_845",
+          "index": 2,
+          "expected_index": 2,
+          "label": 845,
+          "selected_label": 845,
+          "outline_pixels": 80,
+          "mask_pixels": 445,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            80,
+            80,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_9342",
+          "expected_id": "ROI_1_9342",
+          "index": 25,
+          "expected_index": 25,
+          "label": 9342,
+          "selected_label": 9342,
+          "outline_pixels": 58,
+          "mask_pixels": 260,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            58,
+            58,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_262",
+          "expected_id": "ROI_1_262",
+          "index": 49,
+          "expected_index": 49,
+          "label": 262,
+          "selected_label": 262,
+          "outline_pixels": 74,
+          "mask_pixels": 310,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            74,
+            74,
+            1.0
+          ],
+          "id_ok": true
+        }
+      ],
+      "optional_layers": {
+        "boundaries_on": true,
+        "fill_on": true
+      },
+      "rgb_present": true
+    },
+    {
+      "roi_id": "ROI_2",
+      "sample_set": "pilot_random",
+      "n_queue": 50,
+      "startup": {
+        "object_id": "ROI_2_509",
+        "expected_id": "ROI_2_509",
+        "index": 0,
+        "expected_index": 0,
+        "label": 509,
+        "selected_label": 509,
+        "outline_pixels": 58,
+        "mask_pixels": 229,
+        "camera_delta": [
+          0.0,
+          0.0
+        ],
+        "camera_ok": true,
+        "zoom": 13.325,
+        "fov_um": 80.0,
+        "outline_visible": true,
+        "preview_match": [
+          true,
+          58,
+          58,
+          1.0
+        ],
+        "id_ok": true,
+        "title": "Bladder H&E \u2014 Manual Nuclear Annotation \u2014 ROI 2 \u2014 Pilot \u2014 Pass 1",
+        "docks": [
+          "Manual annotation"
+        ],
+        "layer_names": [
+          "Original RGB H&E",
+          "Instance masks",
+          "All nuclear boundaries",
+          "Selected nucleus fill",
+          "Selected nucleus outline"
+        ],
+        "visible_layers": [
+          "Original RGB H&E",
+          "Selected nucleus outline"
+        ],
+        "window_size": [
+          1500,
+          920
+        ],
+        "canvas_size": [
+          1066,
+          861
+        ],
+        "scale_bar": true,
+        "scale_unit": "um",
+        "morphology_preselected": false,
+        "qc_preselected": false,
+        "forbidden_hits": [],
+        "layer_list_visible": false,
+        "layer_controls_visible": false,
+        "save_without_fields": "Select morphology and segmentation QC before saving.",
+        "annotations_written": false,
+        "screenshot": "/home/steve/Projects/OmicsLogic/Applied Computational Pathology Workshop 2/mini_thesis/figures/10_manual_annotation/interface_review/ROI_2_pilot_random_startup.png"
+      },
+      "hide_restore": {
+        "hidden_visible": false,
+        "restored_visible": true,
+        "same_boundary": true
+      },
+      "zoom_pan": {
+        "zoomed": true,
+        "panned_away": true,
+        "recentered_delta": [
+          0.0,
+          0.0
+        ]
+      },
+      "shortcuts": {
+        "typing_detected": true,
+        "blocked_while_typing": true,
+        "selected_after_shortcut": "small_round_dark",
+        "enter_without_qc": "Select morphology and segmentation QC before saving."
+      },
+      "navigation": [
+        {
+          "object_id": "ROI_2_509",
+          "expected_id": "ROI_2_509",
+          "index": 0,
+          "expected_index": 0,
+          "label": 509,
+          "selected_label": 509,
+          "outline_pixels": 58,
+          "mask_pixels": 229,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            58,
+            58,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_2_3935",
+          "expected_id": "ROI_2_3935",
+          "index": 1,
+          "expected_index": 1,
+          "label": 3935,
+          "selected_label": 3935,
+          "outline_pixels": 42,
+          "mask_pixels": 146,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            42,
+            42,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_2_1223",
+          "expected_id": "ROI_2_1223",
+          "index": 2,
+          "expected_index": 2,
+          "label": 1223,
+          "selected_label": 1223,
+          "outline_pixels": 53,
+          "mask_pixels": 251,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            53,
+            53,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_2_5982",
+          "expected_id": "ROI_2_5982",
+          "index": 25,
+          "expected_index": 25,
+          "label": 5982,
+          "selected_label": 5982,
+          "outline_pixels": 42,
+          "mask_pixels": 159,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            42,
+            42,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_2_4691",
+          "expected_id": "ROI_2_4691",
+          "index": 49,
+          "expected_index": 49,
+          "label": 4691,
+          "selected_label": 4691,
+          "outline_pixels": 36,
+          "mask_pixels": 111,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            36,
+            36,
+            1.0
+          ],
+          "id_ok": true
+        }
+      ],
+      "optional_layers": {
+        "boundaries_on": true,
+        "fill_on": true
+      },
+      "rgb_present": true
+    },
+    {
+      "roi_id": "ROI_1",
+      "sample_set": "repeat_blinded",
+      "n_queue": 10,
+      "startup": {
+        "object_id": "ROI_1_7426",
+        "expected_id": "ROI_1_7426",
+        "index": 0,
+        "expected_index": 0,
+        "label": 7426,
+        "selected_label": 7426,
+        "outline_pixels": 54,
+        "mask_pixels": 214,
+        "camera_delta": [
+          0.0,
+          0.0
+        ],
+        "camera_ok": true,
+        "zoom": 13.325,
+        "fov_um": 80.0,
+        "outline_visible": true,
+        "preview_match": [
+          true,
+          54,
+          54,
+          1.0
+        ],
+        "id_ok": true,
+        "title": "Bladder H&E \u2014 Manual Nuclear Annotation \u2014 ROI 1 \u2014 Repeat blinded \u2014 Pass 2",
+        "docks": [
+          "Manual annotation"
+        ],
+        "layer_names": [
+          "Original RGB H&E",
+          "Instance masks",
+          "All nuclear boundaries",
+          "Selected nucleus fill",
+          "Selected nucleus outline"
+        ],
+        "visible_layers": [
+          "Original RGB H&E",
+          "Selected nucleus outline"
+        ],
+        "window_size": [
+          1500,
+          920
+        ],
+        "canvas_size": [
+          1066,
+          861
+        ],
+        "scale_bar": true,
+        "scale_unit": "um",
+        "morphology_preselected": false,
+        "qc_preselected": false,
+        "forbidden_hits": [],
+        "layer_list_visible": false,
+        "layer_controls_visible": false,
+        "save_without_fields": "Select morphology and segmentation QC before saving.",
+        "annotations_written": false,
+        "screenshot": "/home/steve/Projects/OmicsLogic/Applied Computational Pathology Workshop 2/mini_thesis/figures/10_manual_annotation/interface_review/ROI_1_repeat_blinded_startup.png"
+      },
+      "hide_restore": {
+        "hidden_visible": false,
+        "restored_visible": true,
+        "same_boundary": true
+      },
+      "zoom_pan": {
+        "zoomed": true,
+        "panned_away": true,
+        "recentered_delta": [
+          0.0,
+          0.0
+        ]
+      },
+      "shortcuts": {
+        "typing_detected": true,
+        "blocked_while_typing": true,
+        "selected_after_shortcut": "small_round_dark",
+        "enter_without_qc": "Select morphology and segmentation QC before saving."
+      },
+      "navigation": [
+        {
+          "object_id": "ROI_1_7426",
+          "expected_id": "ROI_1_7426",
+          "index": 0,
+          "expected_index": 0,
+          "label": 7426,
+          "selected_label": 7426,
+          "outline_pixels": 54,
+          "mask_pixels": 214,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            54,
+            54,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_3698",
+          "expected_id": "ROI_1_3698",
+          "index": 1,
+          "expected_index": 1,
+          "label": 3698,
+          "selected_label": 3698,
+          "outline_pixels": 56,
+          "mask_pixels": 268,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            56,
+            56,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_3318",
+          "expected_id": "ROI_1_3318",
+          "index": 2,
+          "expected_index": 2,
+          "label": 3318,
+          "selected_label": 3318,
+          "outline_pixels": 39,
+          "mask_pixels": 137,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            39,
+            39,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_6958",
+          "expected_id": "ROI_1_6958",
+          "index": 5,
+          "expected_index": 5,
+          "label": 6958,
+          "selected_label": 6958,
+          "outline_pixels": 41,
+          "mask_pixels": 140,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            41,
+            41,
+            1.0
+          ],
+          "id_ok": true
+        },
+        {
+          "object_id": "ROI_1_5569",
+          "expected_id": "ROI_1_5569",
+          "index": 9,
+          "expected_index": 9,
+          "label": 5569,
+          "selected_label": 5569,
+          "outline_pixels": 43,
+          "mask_pixels": 148,
+          "camera_delta": [
+            0.0,
+            0.0
+          ],
+          "camera_ok": true,
+          "zoom": 13.325,
+          "fov_um": 80.0,
+          "outline_visible": true,
+          "preview_match": [
+            true,
+            43,
+            43,
+            1.0
+          ],
+          "id_ok": true
+        }
+      ],
+      "optional_layers": {
+        "boundaries_on": true,
+        "fill_on": true
+      },
+      "rgb_present": true
+    }
+  ],
+  "exploratory": {
+    "title": "ROI_1 H&E",
+    "docks": [
+      "Nucleus inspector",
+      "Leiden controls",
+      "Comparison fields",
+      "UMAP",
+      "Nuclear Feature Explorer"
+    ],
+    "layers": [
+      "H&E RGB",
+      "Hematoxylin",
+      "Eosin",
+      "Tissue mask",
+      "Instance masks",
+      "Centroids",
+      "Leiden clusters (all)",
+      "Leiden cluster centroids",
+      "QC flags",
+      "Segmentation comparison fields",
+      "Cluster 0",
+      "Cluster 1"
+    ],
+    "n_layers": 27
+  },
+  "compare": {
+    "title": "Segmentation comparison \u2014 F5 \u2014 r2_mixed_nuclei \u2014 ROI 2",
+    "docks": [
+      "Segmentation comparison"
+    ],
+    "n_layers": 22
+  },
+  "failures": [],
+  "annotations_created": false
+}

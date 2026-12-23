@@ -23,7 +23,17 @@ python scripts/launch_napari.py --roi ROI_1
 python scripts/launch_napari.py --roi ROI_2 --experiment C
 python scripts/launch_napari.py --both --experiment C
 python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --roi ROI_2 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set repeat_blinded --review-pass 2
+python scripts/launch_napari.py --roi ROI_2 --annotate --sample-set repeat_blinded --review-pass 2
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random --cpu-threads 2 --profile-startup
 python scripts/launch_napari.py --segmentation-compare --field r2_mixed_nuclei
+```
+
+Low-resource annotation launch:
+
+```bash
+bash scripts/launch_annotation.sh ROI_1 pilot_random
 ```
 
 Segmentation comparison mode is documented in [segmentation_comparison_viewer.md](segmentation_comparison_viewer.md). It stays separate from Leiden exploration and formal annotation.
@@ -123,9 +133,12 @@ Threshold overlays use the same cluster and measurement filters as the colored n
 ```bash
 python scripts/prepare_annotation_sets.py
 python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --roi ROI_2 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set repeat_blinded --review-pass 2
+python scripts/launch_napari.py --roi ROI_2 --annotate --sample-set repeat_blinded --review-pass 2
 ```
 
-Blinded review hides Leiden labels, UMAP cluster identities, and calculated morphology measurements. See [manual_nuclear_annotation.md](manual_nuclear_annotation.md).
+Annotation mode opens a dedicated viewer with the original H&E image, the selected nuclear outline, and the annotation dock. Leiden labels, UMAP cluster identities, and calculated morphology measurements are not loaded. See [manual_nuclear_annotation.md](manual_nuclear_annotation.md).
 
 ## Automated validation versus manual GUI validation
 
@@ -146,6 +159,6 @@ Manual GUI validation still needs a person looking at the windows:
 11. Switch UMAP coloring to Continuous feature and confirm that the UMAP uses the same feature and limits.
 12. Repeat the feature-coloring check on ROI 2.
 13. Resize the Napari window and confirm that the UMAP is not stretched along only one axis.
-14. Launch annotation mode and confirm that Leiden colors and calculated measurements are hidden until blinded mode is turned off.
+14. Launch annotation mode and confirm that the dedicated viewer shows only the H&E image, the selected outline, and the annotation controls.
 
 If a click highlights the wrong nucleus after zooming, stop and re-run `--check` before interpreting measurements.

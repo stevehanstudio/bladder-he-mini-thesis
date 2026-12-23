@@ -4,32 +4,50 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from he_mini.coordinate_validation import (
-    select_validation_nuclei,
-    validate_background_and_bounds,
-    validate_layer_mapping,
-)
-from he_mini.napari_viewer import (
-    build_viewer,
-    cluster_layer_name,
-    launch,
-    load_roi_bundle,
-    nuclear_boundary_image,
-    select_label_from_world,
-    tissue_outline_image,
-)
-from he_mini.coordinates import data_yx_to_world
-from he_mini.nuclei import cluster_binary_image, cluster_label_image, lookup_nucleus
+
+def _early_runtime(argv: list[str]) -> tuple[int | None, bool]:
+    threads = None
+    profile = "--profile-startup" in argv
+    if "--cpu-threads" in argv:
+        index = argv.index("--cpu-threads")
+        if index + 1 < len(argv):
+            threads = int(argv[index + 1])
+    if threads is not None:
+        from he_mini.runtime import apply_cpu_thread_limit
+
+        apply_cpu_thread_limit(threads)
+    return threads, profile
+
+
+CPU_THREADS, PROFILE_STARTUP = _early_runtime(sys.argv[1:])
 
 
 def check_viewer(roi_id: str, experiment: str) -> dict:
     """Build layers without claiming interactive GUI verification."""
+    from he_mini.coordinate_validation import (
+        select_validation_nuclei,
+        validate_background_and_bounds,
+        validate_layer_mapping,
+    )
+    from he_mini.coordinates import data_yx_to_world
+    from he_mini.napari_viewer import (
+        build_viewer,
+        cluster_layer_name,
+        load_roi_bundle,
+        nuclear_boundary_image,
+        select_label_from_world,
+        tissue_outline_image,
+    )
+    from he_mini.nuclei import cluster_binary_image, cluster_label_image, lookup_nucleus
+
     bundle = load_roi_bundle(roi_id)
     masks = bundle["masks"]
     clustered = bundle["clustered"]
@@ -97,7 +115,6 @@ def check_viewer(roi_id: str, experiment: str) -> dict:
         mapping["n_failures"] += bounds["n_failures"]
         mapping["failures"].extend(bounds["failures"])
 
-        # Exercise the same world-to-label path used by the click callback.
         from he_mini.coordinate_validation import interior_pixel
 
         gui_failures = 0
@@ -126,6 +143,19 @@ def check_viewer(roi_id: str, experiment: str) -> dict:
     return mapping
 
 
+def _opengl_info() -> dict:
+    info = {}
+    try:
+        from vispy import gloo
+
+        info["GL_VENDOR"] = str(gloo.gl.glGetParameter(gloo.gl.GL_VENDOR))
+        info["GL_RENDERER"] = str(gloo.gl.glGetParameter(gloo.gl.GL_RENDERER))
+        info["GL_VERSION"] = str(gloo.gl.glGetParameter(gloo.gl.GL_VERSION))
+    except Exception as exc:
+        info["error"] = f"{type(exc).__name__}: {exc}"
+    return info
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--roi", default="ROI_1", choices=["ROI_1", "ROI_2"])
@@ -141,9 +171,28 @@ def main() -> None:
     parser.add_argument("--review-pass", type=int, default=None, help="Independent annotation pass. Repeat blinded review defaults to pass 2.")
     parser.add_argument("--segmentation-compare", action="store_true", help="Open Notebook 12 segmentation comparison mode")
     parser.add_argument("--field", default="r2_mixed_nuclei", help="Comparison field ID")
+    parser.add_argument("--cpu-threads", type=int, default=None, help="Limit numerical library threads for this process")
+    parser.add_argument("--profile-startup", action="store_true", help="Write startup diagnostics to results/diagnostics/")
     args = parser.parse_args()
+    if args.cpu_threads is not None:
+        from he_mini.runtime import apply_cpu_thread_limit
+
+        apply_cpu_thread_limit(args.cpu_threads)
     if args.experiment is None:
         args.experiment = "A" if args.annotate else "C"
+
+    profile = {
+        "mode": "annotate" if args.annotate else ("compare" if args.segmentation_compare else "exploratory"),
+        "roi": args.roi,
+        "sample_set": args.sample_set,
+        "cpu_threads": args.cpu_threads if args.cpu_threads is not None else CPU_THREADS,
+        "started": time.perf_counter(),
+    }
+    if args.profile_startup or PROFILE_STARTUP:
+        from he_mini.runtime import process_snapshot
+
+        profile["snapshot_start"] = process_snapshot()
+
     if args.segmentation_compare:
         from he_mini.napari_segmentation_compare import check_compare, launch_compare
         from he_mini.segmentation_compare import FIELDS
@@ -158,6 +207,31 @@ def main() -> None:
             return
         launch_compare(args.field)
         return
+    if args.check and args.annotate:
+        from he_mini.napari_annotation_viewer import check_annotation_viewer
+
+        t0 = time.perf_counter()
+        result = check_annotation_viewer(args.roi, sample_set=args.sample_set, review_pass=args.review_pass)
+        result["check_seconds"] = round(time.perf_counter() - t0, 4)
+        print(result)
+        if args.profile_startup or PROFILE_STARTUP:
+            from he_mini.runtime import process_snapshot, write_startup_log
+
+            profile["check"] = result
+            profile["opengl"] = _opengl_info()
+            profile["snapshot_end"] = process_snapshot()
+            profile["elapsed_s"] = round(time.perf_counter() - profile["started"], 4)
+            print("wrote", write_startup_log(ROOT, profile, "startup_profile_check.json"))
+        if (
+            result["object_id"] is None
+            or result["outline_pixels"] <= 0
+            or result["selected_label"] != result["label"]
+            or result["camera_delta"] is None
+            or max(abs(v) for v in result["camera_delta"]) > 0.05
+            or result["docks"] != ["Manual annotation"]
+        ):
+            raise SystemExit(1)
+        return
     if args.check:
         rois = ["ROI_1", "ROI_2"] if args.both else [args.roi]
         total_tested = 0
@@ -171,11 +245,45 @@ def main() -> None:
         if total_failures:
             raise SystemExit(1)
         return
+    if args.annotate:
+        from he_mini.napari_annotation_viewer import start_annotation_viewer
+        import napari
+
+        ready = {}
+
+        def on_ready(viewer, session, state):
+            ready.update(state)
+            ready["object_id"] = None if session.annotation.current_row() is None else str(session.annotation.current_row().object_id)
+            if args.profile_startup or PROFILE_STARTUP:
+                from he_mini.runtime import process_snapshot, write_startup_log
+
+                profile["time_until_ready_s"] = round(state.get("ready_s", 0.0), 4)
+                profile["object_id"] = ready.get("object_id")
+                profile["opengl"] = _opengl_info()
+                profile["snapshot_ready"] = process_snapshot()
+                profile["bundle_keys"] = sorted(session.bundle.keys())
+                print("wrote", write_startup_log(ROOT, profile, "startup_profile.json"))
+
+        rois = ("ROI_1", "ROI_2") if args.both else (args.roi,)
+        viewers = [
+            start_annotation_viewer(
+                roi,
+                sample_set=args.sample_set,
+                review_pass=args.review_pass,
+                on_ready=on_ready,
+            )
+            for roi in rois
+        ]
+        profile["time_until_window_s"] = round(time.perf_counter() - profile["started"], 4)
+        napari.run()
+        return
+    from he_mini.napari_viewer import launch
+
     launch(
         roi_id=args.roi,
         experiment=args.experiment,
         both=args.both,
-        annotate=args.annotate,
+        annotate=False,
         sample_set=args.sample_set,
         review_pass=args.review_pass,
     )

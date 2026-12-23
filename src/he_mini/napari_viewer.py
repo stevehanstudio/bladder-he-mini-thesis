@@ -1424,6 +1424,15 @@ def build_viewer(
     review_pass: int | None = None,
 ):
     napari = _require_napari()
+    if annotate:
+        from he_mini.napari_annotation_viewer import build_annotation_viewer
+
+        return build_annotation_viewer(
+            roi_id=roi_id,
+            sample_set=sample_set,
+            review_pass=review_pass,
+            show=show,
+        )
     bundle = load_roi_bundle(roi_id)
     viewer = napari.Viewer(title=f"{roi_id} H&E", show=show)
     add_roi_layers(viewer, bundle, experiment=experiment)
@@ -1450,23 +1459,6 @@ def build_viewer(
         )
     except Exception as exc:
         print("Nuclear Feature Explorer unavailable:", type(exc).__name__, exc)
-    if annotate:
-        try:
-            from he_mini.napari_annotation import AnnotationDock
-
-            annotation = AnnotationDock(
-                session,
-                sample_set=sample_set,
-                blinded=True,
-                review_pass=review_pass,
-            )
-            viewer.window.add_dock_widget(
-                scrollable_dock(annotation.widget, min_width=340, min_height=240),
-                name="Manual annotation",
-                area="right",
-            )
-        except Exception as exc:
-            print("Manual annotation dock unavailable:", type(exc).__name__, exc)
     fit_viewer_to_screen(viewer)
     if show:
         try:
@@ -1493,6 +1485,16 @@ def launch(
     review_pass: int | None = None,
 ):
     napari = _require_napari()
+    if annotate:
+        from he_mini.napari_annotation_viewer import start_annotation_viewer
+
+        rois = ("ROI_1", "ROI_2") if both else (roi_id,)
+        viewers = [
+            start_annotation_viewer(roi, sample_set=sample_set, review_pass=review_pass)
+            for roi in rois
+        ]
+        napari.run()
+        return viewers if both else viewers[0]
     if both:
         viewers = [
             build_viewer(

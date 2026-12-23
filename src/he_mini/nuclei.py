@@ -55,8 +55,8 @@ def load_stain_channels(roi_id: str, rgb: np.ndarray | None = None, root: Path |
     h_path = root / "results" / "stains" / f"{roi_id}_hematoxylin_od.npy"
     e_path = root / "results" / "stains" / f"{roi_id}_eosin_od.npy"
     if h_path.exists() and e_path.exists():
-        hematoxylin = np.load(h_path)
-        eosin = np.load(e_path)
+        hematoxylin = np.load(h_path, mmap_mode="r")
+        eosin = np.load(e_path, mmap_mode="r")
     else:
         if rgb is None:
             rgb = load_rgb(roi_id, root)

@@ -44,12 +44,12 @@ SEGMENTATION_QC = [
 ]
 SEGMENTATION_QC_LABELS = {
     "acceptable": "Acceptable",
-    "partial_or_undersized": "Partial or undersized mask",
+    "partial_or_undersized": "Partial nuclear mask",
     "merged_nuclei": "Merged nuclei",
-    "over_segmented": "Over-segmented nucleus",
-    "false_positive": "False positive",
+    "over_segmented": "Split nucleus",
+    "false_positive": "Non-nuclear object",
     "other_artifact": "Other artifact",
-    "uncertain": "Uncertain",
+    "uncertain": "Uncertain segmentation",
 }
 CONFIDENCE_LEVELS = ["high", "medium", "low"]
 SHAPE_ATTRIBUTES = ["round", "oval", "elongated", "irregular", "uncertain"]
@@ -384,6 +384,49 @@ def load_annotation_queue(
     return merged.reset_index(drop=True)
 
 
+QUEUE_DISPLAY_COLUMNS = (
+    "object_id",
+    "roi_id",
+    "label",
+    "centroid_y",
+    "centroid_x",
+    "spatial_block_id",
+    "sample_set",
+)
+
+
+def load_annotation_queue_lite(
+    sample_set: str,
+    roi_id: str,
+    root: Path | None = None,
+    allow_full_roi: bool = False,
+) -> pd.DataFrame:
+    """Load only the identifiers and centroids needed for blinded annotation."""
+    root = project_root() if root is None else Path(root)
+    if sample_set == "roi_all":
+        if not allow_full_roi:
+            raise MissingAnnotationQueue(
+                "Full-ROI review is available only when sample_set='roi_all' is selected explicitly."
+            )
+        path = root / "results" / "clustering" / "eligible_with_clusters.csv"
+        table = pd.read_csv(path, usecols=["object_id", "roi_id", "label", "centroid_y", "centroid_x"])
+        table = table[table.roi_id == roi_id].copy()
+        table["sample_set"] = "roi_all"
+        table["spatial_block_id"] = ""
+        return table.reset_index(drop=True)
+    path = queue_path(sample_set, root)
+    if not path.exists():
+        raise MissingAnnotationQueue(
+            f"Annotation queue '{sample_set}' was not found at {path}. "
+            "Run python scripts/prepare_annotation_sets.py, or launch with --sample-set roi_all "
+            "only if you intentionally want to review the entire ROI."
+        )
+    sample = pd.read_csv(path)
+    sample = sample[sample.roi_id == roi_id].copy()
+    keep = [column for column in QUEUE_DISPLAY_COLUMNS if column in sample.columns]
+    return sample[keep].reset_index(drop=True)
+
+
 def should_reveal_previous_answers(blinded: bool, review_pass: int) -> bool:
     """Repeated blinded review must not show an earlier pass."""
     return not (bool(blinded) and int(review_pass) > 1)
@@ -506,10 +549,22 @@ def supplemental_review_set(
 
 
 def repeat_blinded_subset(pilot: pd.DataFrame, n: int = REPEAT_N, seed: int = RANDOM_SEED) -> pd.DataFrame:
-    take = min(n, len(pilot))
-    chosen = pilot.sample(n=take, random_state=seed + 2).copy()
+    """Take a balanced, shuffled repeat subset from the pilot queue."""
+    reserved = set(reserved_evaluation_blocks())
+    work = pilot.copy()
+    if "spatial_block_id" in work.columns:
+        work = work[~work["spatial_block_id"].isin(reserved)].copy()
+    per_roi = max(1, int(n) // 2)
+    parts = []
+    for i, roi in enumerate(("ROI_1", "ROI_2")):
+        sub = work[work.roi_id == roi]
+        take = min(per_roi, len(sub))
+        if take:
+            parts.append(sub.sample(n=take, random_state=seed + 2 + i))
+    chosen = pd.concat(parts, ignore_index=True) if parts else work.head(0).copy()
+    chosen = chosen.sample(frac=1.0, random_state=seed + 4).reset_index(drop=True)
     chosen["sample_set"] = "repeat_blinded"
-    return chosen.reset_index(drop=True)
+    return chosen
 
 
 def percent_agreement(a: pd.Series, b: pd.Series) -> float:

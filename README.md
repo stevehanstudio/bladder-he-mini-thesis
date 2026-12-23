@@ -143,14 +143,19 @@ conda activate napari-env
 python scripts/launch_napari.py --roi ROI_1 --experiment C
 python scripts/launch_napari.py --both --check
 python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --roi ROI_2 --annotate --sample-set pilot_random
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set repeat_blinded --review-pass 2
+python scripts/launch_napari.py --roi ROI_2 --annotate --sample-set repeat_blinded --review-pass 2
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random --cpu-threads 2
+bash scripts/launch_annotation.sh ROI_1 pilot_random
 python scripts/launch_napari.py --segmentation-compare --field r2_mixed_nuclei
 ```
 
-The Napari layer list includes the tissue mask, yellow and black nuclear outlines, and one colored channel per Leiden cluster. Mouse selection uses the segmentation layer transform.
+The exploratory Napari layer list includes the tissue mask, yellow and black nuclear outlines, and one colored channel per Leiden cluster. Mouse selection uses the segmentation layer transform. Annotation mode opens a separate viewer with the H&E image and the selected nuclear outline.
 
 The **Nuclear Feature Explorer** dock colors nuclei by a continuous measurement such as eccentricity, hematoxylin OD, or PCA neighborhood purity. Default display limits are pooled across both ROIs. Cluster filters, threshold filters, and UMAP coloring can be synchronized with that dock. Exported selection tables stay in `results/exports/` and are not part of the GitHub record.
 
-Blinded annotation hides Leiden labels, UMAP cluster identities, and calculated morphology measurements. See [docs/manual_nuclear_annotation.md](docs/manual_nuclear_annotation.md).
+Blinded annotation uses a dedicated viewer and does not show Leiden labels, UMAP positions, or calculated morphology measurements. See [docs/manual_nuclear_annotation.md](docs/manual_nuclear_annotation.md).
 
 See [docs/napari_viewer.md](docs/napari_viewer.md), [docs/segmentation_comparison_viewer.md](docs/segmentation_comparison_viewer.md), [docs/data_model.md](docs/data_model.md), [docs/glossary.md](docs/glossary.md), [docs/references.md](docs/references.md), [docs/random_forest_analysis_plan.md](docs/random_forest_analysis_plan.md), [docs/rf_annotation_recommendation.md](docs/rf_annotation_recommendation.md), and [docs/nuclear_morphology_reference.md](docs/nuclear_morphology_reference.md).
 
