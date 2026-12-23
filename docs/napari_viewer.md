@@ -22,6 +22,7 @@ conda activate napari-env
 python scripts/launch_napari.py --roi ROI_1
 python scripts/launch_napari.py --roi ROI_2 --experiment C
 python scripts/launch_napari.py --both --experiment C
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
 ```
 
 `--both` opens the two ROIs in separate windows. The ROIs are not concatenated.
@@ -82,7 +83,9 @@ Selections use the unique pair `(roi_id, label)` and the corresponding `object_i
 - Escape or **Clear selection** removes the highlight.
 - **Center view on selection** can be turned off if you want to keep the current camera position.
 
-UMAP is not recomputed during viewer interaction. The dock uses the saved `umap1_*` and `umap2_*` coordinates.
+UMAP is not recomputed during viewer interaction. The dock uses the saved `umap1_*` and `umap2_*` coordinates. The UMAP axes use equal data scaling, so resizing the dock does not stretch one embedding axis more than the other.
+
+Cluster controls can hide unselected clusters, dim them, or restore all clusters. The UMAP dock can color points by Leiden cluster, continuous features, stability, PCA neighborhood purity, neighborhood Jaccard, PCA silhouette, or Cluster 0/1/3 neighbor fractions. **Restore Leiden coloring** in the Feature Explorer returns the categorical view.
 
 ## Nuclear Feature Explorer
 
@@ -92,7 +95,7 @@ The **Nuclear Feature Explorer** dock colors nuclei by one continuous measuremen
 2. Choose filled masks, boundaries, or centroids.
 3. Optionally filter by Leiden cluster, current UMAP selection, or a measurement range.
 4. Toggle H&E and segmentation boundaries to inspect spatial organization.
-5. Switch the UMAP dock to **Continuous feature**, **ROI**, or **Stability** coloring.
+5. Switch the UMAP dock to **Continuous feature**, **ROI**, **Stability**, or one of the separation measurements.
 
 Default contrast limits are pooled across ROI 1 and ROI 2. Bounded features such as eccentricity can use the full 0 to 1 range. ROI-specific contrast is optional and is labeled in the dock.
 
@@ -107,6 +110,17 @@ Example:
 5. Hide or show H&E and inspect whether highly elongated nuclei follow tissue structures.
 
 **Export selected CSV** writes a local table under `results/exports/`. Do not commit those individual-level tables.
+
+Threshold overlays use the same cluster and measurement filters as the colored nuclei. Stability coloring uses a fixed 0 to 1 range.
+
+## Manual annotation mode
+
+```bash
+python scripts/prepare_annotation_sets.py
+python scripts/launch_napari.py --roi ROI_1 --annotate --sample-set pilot_random
+```
+
+Blinded review hides Leiden labels, UMAP cluster identities, and calculated morphology measurements. See [manual_nuclear_annotation.md](manual_nuclear_annotation.md).
 
 ## Automated validation versus manual GUI validation
 
@@ -126,5 +140,7 @@ Manual GUI validation still needs a person looking at the windows:
 10. Apply an eccentricity threshold such as 0.85 to 1.00 and confirm that the selected count changes.
 11. Switch UMAP coloring to Continuous feature and confirm that the UMAP uses the same feature and limits.
 12. Repeat the feature-coloring check on ROI 2.
+13. Resize the Napari window and confirm that the UMAP is not stretched along only one axis.
+14. Launch annotation mode and confirm that Leiden colors and calculated measurements are hidden until blinded mode is turned off.
 
 If a click highlights the wrong nucleus after zooming, stop and re-run `--check` before interpreting measurements.

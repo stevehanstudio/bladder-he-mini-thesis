@@ -17,6 +17,8 @@ These files are the current source of truth. They stay local.
 
 Generated visualization outputs live under `figures/`. Historical 20x workshop results remain in `results/roi_*` and `baseline/`.
 
+Manual morphology annotations, when collected, stay in `results/annotations/nuclear_morphology/` and are keyed by `object_id`.
+
 ## Identifier relationships
 
 - `roi_id` is `ROI_1` or `ROI_2`.

@@ -14,7 +14,13 @@
 
 **Haralick features.** Texture measurements computed from a GLCM. In this project they describe staining variation inside nuclear masks.
 
+**Cohen's kappa.** An agreement score that compares observed label agreement with the agreement expected from the two label frequencies.
+
 **Jaccard similarity.** The size of the intersection of two sets divided by the size of their union.
+
+**Neighborhood purity.** The fraction of a nucleus's nearest neighbors that share its cluster label.
+
+**Neighborhood entropy.** A measure of how mixed the cluster labels are among a nucleus's nearest neighbors. A uniform neighborhood has entropy 0.
 
 **Leiden clustering.** A community-detection algorithm applied to a nearest-neighbor graph of nuclear feature vectors.
 
@@ -28,6 +34,8 @@
 
 **Pseudoreplication.** Treating many correlated nuclei from one specimen as if they were independent biological samples.
 
-**Silhouette score.** A measure of how similar a nucleus is to its own cluster compared with the nearest other cluster.
+**Projection fidelity.** The degree to which a low-dimensional picture, such as UMAP, preserves neighbor relationships from the original feature space.
+
+**Silhouette score.** A measure of how similar a nucleus is to its own cluster compared with the nearest other cluster. Positive values mean the nucleus is closer to its own cluster. Negative values mean it is closer to another cluster.
 
 **UMAP.** A nonlinear embedding used here only for visualization. Leiden clustering is performed on the PCA neighborhood graph, not on UMAP coordinates.

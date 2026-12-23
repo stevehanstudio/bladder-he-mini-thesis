@@ -25,6 +25,15 @@ EXPLORER_GROUPS = {
     "Staining and intensity": FEATURE_GROUPS["Staining and intensity"],
     "Haralick texture": FEATURE_GROUPS["Haralick texture"],
     "Clustering stability": FEATURE_GROUPS["Clustering stability"],
+    "Cluster separation": [
+        "pca_neighborhood_purity",
+        "umap_neighborhood_purity",
+        "neighborhood_jaccard",
+        "silhouette_pca",
+        "pca_neighbor_fraction_c0",
+        "pca_neighbor_fraction_c1",
+        "pca_neighbor_fraction_c3",
+    ],
     "Quality control": FEATURE_GROUPS["Quality control"],
 }
 
@@ -36,18 +45,37 @@ OVERLAY_NAMES = [
 ]
 
 
+SEPARATION_COLUMNS = [
+    "pca_neighborhood_purity",
+    "umap_neighborhood_purity",
+    "neighborhood_jaccard",
+    "pca_neighbors_retained_in_umap",
+    "silhouette_pca",
+    "silhouette_umap",
+    "pca_neighbor_fraction_c0",
+    "pca_neighbor_fraction_c1",
+    "pca_neighbor_fraction_c3",
+]
+
+
 def attach_stability_columns(clustered: pd.DataFrame, root: Path | None = None) -> pd.DataFrame:
     root = project_root() if root is None else Path(root)
     work = clustered.copy()
     stab_path = root / "figures" / "07_stability_and_validation" / "tables" / "per_nucleus_stability.csv"
     ret_path = root / "figures" / "07_stability_and_validation" / "tables" / "per_nucleus_retention.csv"
-    if stab_path.exists():
+    sep_path = root / "results" / "interpretation" / "separation_per_nucleus.csv"
+    if stab_path.exists() and "neighborhood_stability" not in work.columns:
         stab = pd.read_csv(stab_path)
         work = work.merge(stab[["object_id", "neighborhood_stability"]], on="object_id", how="left")
-    if ret_path.exists():
+    if ret_path.exists() and "membership_retention" not in work.columns:
         ret = pd.read_csv(ret_path)
         cols = [c for c in ["object_id", "membership_retention"] if c in ret.columns]
         work = work.merge(ret[cols], on="object_id", how="left")
+    if sep_path.exists():
+        sep = pd.read_csv(sep_path)
+        missing = [c for c in SEPARATION_COLUMNS if c in sep.columns and c not in work.columns]
+        if missing:
+            work = work.merge(sep[["object_id"] + missing], on="object_id", how="left")
     return work
 
 
@@ -161,9 +189,11 @@ class FeatureExplorer:
         form.addRow(self.percentile_mode)
         reset_limits = QPushButton("Reset contrast limits")
         reset_filters = QPushButton("Reset filters")
+        restore_leiden = QPushButton("Restore Leiden coloring")
         export = QPushButton("Export selected CSV")
         reset_limits.clicked.connect(self.reset_limits)
         reset_filters.clicked.connect(self.reset_filters)
+        restore_leiden.clicked.connect(self.restore_leiden_coloring)
         export.clicked.connect(self.export_selection)
         self.show_hist = QCheckBox("Show histogram")
         self.show_hist.setChecked(True)
@@ -175,6 +205,7 @@ class FeatureExplorer:
         buttons = QHBoxLayout()
         buttons.addWidget(reset_limits)
         buttons.addWidget(reset_filters)
+        buttons.addWidget(restore_leiden)
         buttons.addWidget(export)
         layout.addLayout(buttons)
         layout.addWidget(self.limit_note)
@@ -396,7 +427,10 @@ class FeatureExplorer:
         self.viewer.layers["Feature centroids"].visible = mode == "Centroids"
         if self.use_threshold.isChecked():
             low, high = self._threshold_values(feature)
-            self.viewer.layers["Feature threshold"].data = threshold_mask(masks, feature_lookup(self.roi_table, feature, int(masks.max())), low, high)
+            # Threshold overlays follow the same cluster, selection, and measurement filters as the colored nuclei.
+            self.viewer.layers["Feature threshold"].data = threshold_mask(
+                masks, feature_lookup(table, feature, int(masks.max())), low, high
+            )
             self.viewer.layers["Feature threshold"].visible = True
         else:
             self.viewer.layers["Feature threshold"].visible = False
@@ -426,6 +460,18 @@ class FeatureExplorer:
         self.session.feature_limits = (vmin, vmax)
         self.session.feature_invert = self.invert.isChecked()
         self.session.feature_table = table
+        filters_active = (
+            self.selected_clusters() is not None
+            or self.use_threshold.isChecked()
+            or (self.hide_unselected.isChecked() and bool(self.session.selected_labels))
+        )
+        self.session.feature_filter_active = filters_active
+        if self.session.umap is not None and self.session.umap_color_mode == "leiden":
+            self.session.umap_color_mode = "feature"
+            if hasattr(self.session.umap, "color_mode"):
+                self.session.umap.color_mode.blockSignals(True)
+                self.session.umap.color_mode.setCurrentText("Continuous feature")
+                self.session.umap.color_mode.blockSignals(False)
         if self.show_hist.isChecked():
             self.canvas.setVisible(True)
             self._draw_histogram(feature, table)
@@ -447,6 +493,21 @@ class FeatureExplorer:
         self.ax.legend(fontsize=7)
         self.fig.tight_layout()
         self.canvas.draw_idle()
+
+    def restore_leiden_coloring(self) -> None:
+        self.session.umap_color_mode = "leiden"
+        self.session.feature_filter_active = False
+        if self.session.umap is not None and hasattr(self.session.umap, "color_mode"):
+            self.session.umap.color_mode.blockSignals(True)
+            self.session.umap.color_mode.setCurrentText("Leiden cluster")
+            self.session.umap.color_mode.blockSignals(False)
+            self.session.umap.redraw()
+        for layer in self.viewer.layers:
+            if layer.name.startswith("Cluster "):
+                layer.visible = True
+        for name in OVERLAY_NAMES:
+            if name in self.viewer.layers:
+                self.viewer.layers[name].visible = False
 
     def export_selection(self) -> None:
         table = self.filtered_table()

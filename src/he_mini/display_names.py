@@ -51,6 +51,15 @@ FEATURE_DISPLAY_NAMES = {
     "leiden_C": "Experiment C cluster",
     "neighborhood_stability": "Neighborhood stability",
     "membership_retention": "Cluster membership retention",
+    "pca_neighborhood_purity": "PCA neighborhood purity",
+    "umap_neighborhood_purity": "UMAP neighborhood purity",
+    "neighborhood_jaccard": "PCA versus UMAP neighborhood Jaccard",
+    "pca_neighbors_retained_in_umap": "PCA neighbors retained in UMAP",
+    "silhouette_pca": "PCA silhouette coefficient",
+    "silhouette_umap": "UMAP silhouette coefficient",
+    "pca_neighbor_fraction_c0": "Fraction of PCA neighbors in Cluster 0",
+    "pca_neighbor_fraction_c1": "Fraction of PCA neighbors in Cluster 1",
+    "pca_neighbor_fraction_c3": "Fraction of PCA neighbors in Cluster 3",
 }
 
 FEATURE_UNITS = {
@@ -132,7 +141,21 @@ RATIO_SCALE_FEATURES = {
     "haralick_n_pixels",
 }
 
-BOUNDED_01_FEATURES = {"eccentricity", "circularity", "solidity", "extent", "neighborhood_stability", "membership_retention"}
+BOUNDED_01_FEATURES = {
+    "eccentricity",
+    "circularity",
+    "solidity",
+    "extent",
+    "neighborhood_stability",
+    "membership_retention",
+    "pca_neighborhood_purity",
+    "umap_neighborhood_purity",
+    "neighborhood_jaccard",
+    "pca_neighbors_retained_in_umap",
+    "pca_neighbor_fraction_c0",
+    "pca_neighbor_fraction_c1",
+    "pca_neighbor_fraction_c3",
+}
 
 
 def display_name(column: str) -> str:

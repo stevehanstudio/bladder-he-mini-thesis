@@ -130,6 +130,8 @@ def main() -> None:
     parser.add_argument("--experiment", default="C", choices=["A", "B", "C"])
     parser.add_argument("--both", action="store_true", help="Open ROI_1 and ROI_2 in separate windows")
     parser.add_argument("--check", action="store_true", help="Validate data mapping without a long GUI session")
+    parser.add_argument("--annotate", action="store_true", help="Open blinded manual nuclear annotation mode")
+    parser.add_argument("--sample-set", default="pilot_random", choices=["pilot_random", "supplemental_review", "repeat_blinded"])
     args = parser.parse_args()
     if args.check:
         rois = ["ROI_1", "ROI_2"] if args.both else [args.roi]
@@ -144,7 +146,13 @@ def main() -> None:
         if total_failures:
             raise SystemExit(1)
         return
-    launch(roi_id=args.roi, experiment=args.experiment, both=args.both)
+    launch(
+        roi_id=args.roi,
+        experiment=args.experiment,
+        both=args.both,
+        annotate=args.annotate,
+        sample_set=args.sample_set,
+    )
 
 
 if __name__ == "__main__":

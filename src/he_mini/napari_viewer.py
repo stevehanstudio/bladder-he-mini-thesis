@@ -98,6 +98,14 @@ INSPECT_SECTIONS = {
         "leiden_A",
         "leiden_B",
         "leiden_C",
+        "neighborhood_stability",
+        "pca_neighborhood_purity",
+        "umap_neighborhood_purity",
+        "neighborhood_jaccard",
+        "silhouette_pca",
+        "pca_neighbor_fraction_c0",
+        "pca_neighbor_fraction_c1",
+        "pca_neighbor_fraction_c3",
     ],
     "Quality control": [
         "touches_boundary",
@@ -150,6 +158,12 @@ def load_roi_bundle(roi_id: str, root: Path | None = None) -> dict[str, Any]:
     clustered = load_clustered(root)
     features = features[features.roi_id == roi_id].copy()
     clustered = clustered[clustered.roi_id == roi_id].copy()
+    try:
+        from he_mini.napari_features import attach_stability_columns
+
+        clustered = attach_stability_columns(clustered, root)
+    except Exception as exc:
+        print("Could not attach stability or separation columns:", type(exc).__name__, exc)
     stains = load_stain_channels(roi_id, rgb=rgb, root=root)
     return {
         "roi_id": roi_id,
@@ -471,6 +485,10 @@ class ViewerSession:
         self.feature_limits = (0.0, 1.0)
         self.feature_invert = False
         self.feature_table = None
+        self.feature_filter_active = False
+        self.annotation = None
+        self.baseline_umap = None
+        self.baseline_leiden = None
 
     def add_listener(self, callback: Callable[[], None]) -> None:
         self.listeners.append(callback)
@@ -717,9 +735,16 @@ class ClusterControl:
         self.centroid_size = QDoubleSpinBox()
         self.centroid_size.setRange(1.0, 20.0)
         self.centroid_size.setValue(6.0)
+        self.dim_unselected = QCheckBox("Dim unselected clusters")
+        from qtpy.QtWidgets import QPushButton
+
+        restore = QPushButton("Restore all clusters")
+        restore.clicked.connect(self.restore_all_clusters)
         form.addRow("Experiment", self.experiment_box)
         form.addRow("Clusters", self.cluster_list)
         form.addRow("Overlay opacity", self.opacity)
+        form.addRow(self.dim_unselected)
+        form.addRow(restore)
         form.addRow(self.show_bounds)
         form.addRow(self.show_centroids)
         form.addRow("Centroid size", self.centroid_size)
@@ -730,6 +755,7 @@ class ClusterControl:
         self.show_bounds.stateChanged.connect(self.apply_filter)
         self.show_centroids.stateChanged.connect(self.apply_filter)
         self.centroid_size.valueChanged.connect(self.apply_filter)
+        self.dim_unselected.stateChanged.connect(self.apply_filter)
         session.controls = self
         self.reload_experiment(session.experiment)
 
@@ -788,6 +814,13 @@ class ClusterControl:
             return None
         return [int(item.text()) for item in items]
 
+    def restore_all_clusters(self) -> None:
+        self.cluster_list.blockSignals(True)
+        self.cluster_list.clearSelection()
+        self.cluster_list.blockSignals(False)
+        self.dim_unselected.setChecked(False)
+        self.apply_filter()
+
     def apply_filter(self) -> None:
         selected = self.selected_clusters()
         clustered = self.bundle["clustered"]
@@ -807,8 +840,15 @@ class ClusterControl:
             if name not in self.viewer.layers:
                 continue
             layer = self.viewer.layers[name]
-            layer.opacity = float(self.opacity.value())
-            layer.visible = selected is None or cluster_id in selected
+            if selected is None or cluster_id in selected:
+                layer.visible = True
+                layer.opacity = float(self.opacity.value())
+            elif self.dim_unselected.isChecked():
+                layer.visible = True
+                layer.opacity = min(0.12, float(self.opacity.value()))
+            else:
+                layer.visible = False
+                layer.opacity = float(self.opacity.value())
         if "Nuclear boundaries (black)" in self.viewer.layers:
             self.viewer.layers["Nuclear boundaries (black)"].visible = self.show_bounds.isChecked()
         if "Leiden cluster centroids" in self.viewer.layers:
@@ -860,11 +900,29 @@ class UMAPDock:
         self.mode = QComboBox()
         self.mode.addItems(["Click", "Rectangle", "Lasso"])
         self.color_mode = QComboBox()
-        self.color_mode.addItems(["Leiden cluster", "Continuous feature", "ROI", "Stability"])
+        self.color_mode.addItems(
+            [
+                "Leiden cluster",
+                "Continuous feature",
+                "ROI",
+                "Stability",
+                "PCA neighborhood purity",
+                "UMAP neighborhood purity",
+                "Neighborhood Jaccard",
+                "PCA silhouette",
+                "PCA neighbors in Cluster 0",
+                "PCA neighbors in Cluster 1",
+                "PCA neighbors in Cluster 3",
+            ]
+        )
         reset = QPushButton("Reset view")
         clear = QPushButton("Clear selection")
+        restore = QPushButton("Restore all clusters")
+        hide_others = QPushButton("Hide unselected clusters")
         reset.clicked.connect(self.reset_view)
         clear.clicked.connect(self.session.clear_selection)
+        restore.clicked.connect(self.restore_all_clusters)
+        hide_others.clicked.connect(self.hide_unselected_clusters)
         controls.addWidget(QLabel("Size"))
         controls.addWidget(self.size)
         controls.addWidget(QLabel("Opacity"))
@@ -873,6 +931,8 @@ class UMAPDock:
         controls.addWidget(self.color_mode)
         controls.addWidget(reset)
         controls.addWidget(clear)
+        controls.addWidget(restore)
+        controls.addWidget(hide_others)
         self.highlight = QCheckBox("Highlight selected cluster and dim others")
         self.cluster_list = QListWidget()
         self.cluster_list.setSelectionMode(QListWidget.MultiSelection)
@@ -929,8 +989,31 @@ class UMAPDock:
             "Continuous feature": "feature",
             "ROI": "roi",
             "Stability": "stability",
+            "PCA neighborhood purity": "pca_neighborhood_purity",
+            "UMAP neighborhood purity": "umap_neighborhood_purity",
+            "Neighborhood Jaccard": "neighborhood_jaccard",
+            "PCA silhouette": "silhouette_pca",
+            "PCA neighbors in Cluster 0": "pca_neighbor_fraction_c0",
+            "PCA neighbors in Cluster 1": "pca_neighbor_fraction_c1",
+            "PCA neighbors in Cluster 3": "pca_neighbor_fraction_c3",
         }
         self.session.umap_color_mode = mapping.get(mode, "leiden")
+        feature_for_mode = {
+            "stability": "neighborhood_stability",
+            "pca_neighborhood_purity": "pca_neighborhood_purity",
+            "umap_neighborhood_purity": "umap_neighborhood_purity",
+            "neighborhood_jaccard": "neighborhood_jaccard",
+            "silhouette_pca": "silhouette_pca",
+            "pca_neighbor_fraction_c0": "pca_neighbor_fraction_c0",
+            "pca_neighbor_fraction_c1": "pca_neighbor_fraction_c1",
+            "pca_neighbor_fraction_c3": "pca_neighbor_fraction_c3",
+        }
+        if self.session.umap_color_mode in feature_for_mode:
+            self.session.feature_name = feature_for_mode[self.session.umap_color_mode]
+            if self.session.umap_color_mode in {"stability", "pca_neighborhood_purity", "umap_neighborhood_purity", "neighborhood_jaccard", "pca_neighbor_fraction_c0", "pca_neighbor_fraction_c1", "pca_neighbor_fraction_c3"}:
+                self.session.feature_limits = (0.0, 1.0)
+            elif self.session.umap_color_mode == "silhouette_pca":
+                self.session.feature_limits = (-1.0, 1.0)
         self.redraw()
 
     def _clustered(self) -> pd.DataFrame:
@@ -964,6 +1047,28 @@ class UMAPDock:
             return None
         return {int(item.text()) for item in items}
 
+    def restore_all_clusters(self) -> None:
+        self.cluster_list.blockSignals(True)
+        self.cluster_list.clearSelection()
+        self.cluster_list.blockSignals(False)
+        self.highlight.setChecked(False)
+        if self.session.controls is not None:
+            self.session.controls.restore_all_clusters()
+        self.redraw()
+
+    def hide_unselected_clusters(self) -> None:
+        selected = None
+        if self.session.controls is not None:
+            selected = self.session.controls.selected_clusters()
+        if not selected:
+            return
+        self.cluster_list.blockSignals(True)
+        for i in range(self.cluster_list.count()):
+            item = self.cluster_list.item(i)
+            item.setSelected(int(item.text()) in selected)
+        self.cluster_list.blockSignals(False)
+        self.redraw()
+
     def reset_view(self) -> None:
         x, y, _ = self._coords()
         if len(x) == 0:
@@ -972,6 +1077,7 @@ class UMAPDock:
         pad_y = 0.05 * (np.nanmax(y) - np.nanmin(y) + 1e-6)
         self.ax.set_xlim(np.nanmin(x) - pad_x, np.nanmax(x) + pad_x)
         self.ax.set_ylim(np.nanmin(y) - pad_y, np.nanmax(y) + pad_y)
+        self.ax.set_aspect("equal", adjustable="box")
         self.canvas.draw_idle()
 
     def redraw(self) -> None:
@@ -993,14 +1099,44 @@ class UMAPDock:
         clustered = self._clustered()
         color_mode = getattr(self.session, "umap_color_mode", "leiden")
         feature_values = None
-        if color_mode == "feature" and getattr(self.session, "feature_name", None) in clustered.columns:
-            feature_values = clustered[self.session.feature_name].to_numpy(dtype=float)
-        elif color_mode == "stability" and "neighborhood_stability" in clustered.columns:
-            feature_values = clustered["neighborhood_stability"].to_numpy(dtype=float)
+        continuous_modes = {
+            "feature",
+            "stability",
+            "pca_neighborhood_purity",
+            "umap_neighborhood_purity",
+            "neighborhood_jaccard",
+            "silhouette_pca",
+            "pca_neighbor_fraction_c0",
+            "pca_neighbor_fraction_c1",
+            "pca_neighbor_fraction_c3",
+        }
+        feature_name = getattr(self.session, "feature_name", None)
+        if color_mode == "stability":
+            feature_name = "neighborhood_stability"
+        elif color_mode in continuous_modes and color_mode != "feature":
+            feature_name = color_mode
+        if color_mode in continuous_modes and feature_name in clustered.columns:
+            feature_values = clustered[feature_name].to_numpy(dtype=float)
+        filter_labels = None
+        if getattr(self.session, "feature_filter_active", False) and getattr(self.session, "feature_table", None) is not None:
+            filter_labels = set(self.session.feature_table["label"].astype(int))
         if feature_values is not None:
             from he_mini.feature_overlay import colorize
 
-            vmin, vmax = getattr(self.session, "feature_limits", (np.nanmin(feature_values), np.nanmax(feature_values)))
+            if color_mode == "stability" or feature_name in {
+                "neighborhood_stability",
+                "pca_neighborhood_purity",
+                "umap_neighborhood_purity",
+                "neighborhood_jaccard",
+                "pca_neighbor_fraction_c0",
+                "pca_neighbor_fraction_c1",
+                "pca_neighbor_fraction_c3",
+            }:
+                vmin, vmax = 0.0, 1.0
+            elif feature_name == "silhouette_pca":
+                vmin, vmax = -1.0, 1.0
+            else:
+                vmin, vmax = getattr(self.session, "feature_limits", (np.nanmin(feature_values), np.nanmax(feature_values)))
             rgba = colorize(
                 feature_values,
                 getattr(self.session, "feature_cmap", "viridis"),
@@ -1008,8 +1144,11 @@ class UMAPDock:
                 float(vmax),
                 invert=getattr(self.session, "feature_invert", False),
             )
+            point_labels = clustered["label"].to_numpy(dtype=int)
             for i, cluster in enumerate(labels):
                 show = visible is None or int(cluster) in visible
+                if filter_labels is not None and int(point_labels[i]) not in filter_labels:
+                    show = False
                 colors.append(tuple(rgba[i, :3]) if show else (0.8, 0.8, 0.8))
                 alphas.append(float(self.opacity.value()) if show else 0.0)
                 sizes.append(float(self.size.value()))
@@ -1020,6 +1159,8 @@ class UMAPDock:
                 else:
                     rgb = cluster_rgb(int(cluster))
                 show = visible is None or int(cluster) in visible
+                if filter_labels is not None and int(clustered.iloc[i].label) not in filter_labels:
+                    show = False
                 dim = False
                 if highlight_mode and selected_clusters:
                     dim = int(cluster) not in selected_clusters
@@ -1082,6 +1223,7 @@ class UMAPDock:
         self.ax.set_title(title)
         self.ax.set_xlabel("UMAP 1")
         self.ax.set_ylabel("UMAP 2")
+        self.ax.set_aspect("equal", adjustable="box")
         n_sel = len(self.session.selected_labels)
         pct = 100.0 * n_sel / max(len(self._clustered()), 1)
         self.status.setText(f"Selected: {n_sel} nuclei ({pct:.2f}% of eligible nuclei in this ROI)")
@@ -1092,6 +1234,7 @@ class UMAPDock:
             self.reset_view()
         self._drawn_experiment = self.session.experiment
         self.fig.tight_layout()
+        self.ax.set_aspect("equal", adjustable="box")
         self.canvas.draw_idle()
 
     def _nearest_within_tolerance(self, event, tolerance_px: float = 10.0):
@@ -1193,12 +1336,22 @@ def add_umap_dock(viewer, bundle: dict[str, Any], inspector: NucleusInspector, e
     return dock.canvas
 
 
-def build_viewer(roi_id: str = "ROI_1", experiment: str = "C", show: bool = True):
+def build_viewer(
+    roi_id: str = "ROI_1",
+    experiment: str = "C",
+    show: bool = True,
+    annotate: bool = False,
+    sample_set: str = "pilot_random",
+):
     napari = _require_napari()
     bundle = load_roi_bundle(roi_id)
     viewer = napari.Viewer(title=f"{roi_id} H&E", show=show)
     add_roi_layers(viewer, bundle, experiment=experiment)
     session = ViewerSession(viewer, bundle, experiment=experiment)
+    clustered = bundle["clustered"]
+    session.baseline_leiden = clustered[f"leiden_{experiment}"].to_numpy().copy()
+    if f"umap1_{experiment}" in clustered.columns:
+        session.baseline_umap = clustered[[f"umap1_{experiment}", f"umap2_{experiment}"]].to_numpy().copy()
     inspector = NucleusInspector(session)
     controls = ClusterControl(session)
     viewer.window.add_dock_widget(scrollable_dock(inspector.widget), name="Nucleus inspector", area="right")
@@ -1215,6 +1368,18 @@ def build_viewer(roi_id: str = "ROI_1", experiment: str = "C", show: bool = True
         )
     except Exception as exc:
         print("Nuclear Feature Explorer unavailable:", type(exc).__name__, exc)
+    if annotate:
+        try:
+            from he_mini.napari_annotation import AnnotationDock
+
+            annotation = AnnotationDock(session, sample_set=sample_set, blinded=True)
+            viewer.window.add_dock_widget(
+                scrollable_dock(annotation.widget, min_width=340, min_height=240),
+                name="Manual annotation",
+                area="right",
+            )
+        except Exception as exc:
+            print("Manual annotation dock unavailable:", type(exc).__name__, exc)
     fit_viewer_to_screen(viewer)
     if show:
         try:
@@ -1232,13 +1397,22 @@ def get_session(viewer) -> ViewerSession | None:
     return _SESSIONS.get(viewer)
 
 
-def launch(roi_id: str = "ROI_1", experiment: str = "C", both: bool = False):
+def launch(
+    roi_id: str = "ROI_1",
+    experiment: str = "C",
+    both: bool = False,
+    annotate: bool = False,
+    sample_set: str = "pilot_random",
+):
     napari = _require_napari()
     if both:
-        viewers = [build_viewer(roi, experiment=experiment, show=True) for roi in ("ROI_1", "ROI_2")]
+        viewers = [
+            build_viewer(roi, experiment=experiment, show=True, annotate=annotate, sample_set=sample_set)
+            for roi in ("ROI_1", "ROI_2")
+        ]
         napari.run()
         return viewers
-    viewer = build_viewer(roi_id, experiment=experiment, show=True)
+    viewer = build_viewer(roi_id, experiment=experiment, show=True, annotate=annotate, sample_set=sample_set)
     napari.run()
     return viewer
 

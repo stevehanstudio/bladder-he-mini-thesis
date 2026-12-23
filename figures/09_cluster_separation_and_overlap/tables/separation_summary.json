@@ -1,0 +1,129 @@
+{
+  "parameters": {
+    "experiment": "C",
+    "n_nuclei": 21613,
+    "n_features": 16,
+    "features": [
+      "area_um2",
+      "aspect_ratio",
+      "eccentricity",
+      "circularity",
+      "solidity",
+      "extent",
+      "hematoxylin_od_mean",
+      "hematoxylin_od_std",
+      "eosin_od_mean",
+      "grayscale_mean",
+      "grayscale_std",
+      "haralick_contrast",
+      "haralick_correlation",
+      "haralick_entropy",
+      "haralick_angular_second_moment",
+      "haralick_inverse_difference_moment"
+    ],
+    "n_pcs": 7,
+    "explained_variance_ratio": [
+      0.3857698838642712,
+      0.19739059491046917,
+      0.13859850648389505,
+      0.06515505162884214,
+      0.054555136713462724,
+      0.04552290728114766,
+      0.03635678811862124
+    ],
+    "cumulative_explained_variance": 0.9233488690007091,
+    "distance_metric": "euclidean",
+    "leiden_n_neighbors": 15,
+    "preprocessing": {
+      "log1p_features": [
+        "area_um2",
+        "aspect_ratio",
+        "haralick_contrast"
+      ],
+      "standardization": "pooled StandardScaler after optional log1p",
+      "eligibility": "exclude boundary-touching nuclei and invalid Haralick measurements"
+    },
+    "graph_checksum": "388651ddc5eb0aab2577245730d6b6e36a48f26008b82102a7da557bd80ffb8f",
+    "matches_baseline_graph": true,
+    "umap_columns": [
+      "umap1_C",
+      "umap2_C"
+    ],
+    "object_order_first": "ROI_1_5",
+    "object_order_last": "ROI_2_11071"
+  },
+  "distance_metric": "euclidean",
+  "primary_k": 15,
+  "sensitivity_k": [
+    10,
+    30
+  ],
+  "same_run_jaccard_c0_c1": 0.0,
+  "same_run_jaccard_c0_c3": 0.0,
+  "same_run_jaccard_c1_c3": 0.0,
+  "jaccard_example": {
+    "k": 15,
+    "shared_neighbors": 10,
+    "union": 20,
+    "jaccard": 0.5,
+    "pca_neighbors_retained_in_umap": 0.6666666666666666
+  },
+  "median_neighborhood_jaccard": 0.034482758620689655,
+  "mean_neighborhood_jaccard": 0.05210035903534505,
+  "median_pca_neighbors_retained": 0.06666666666666667,
+  "mean_silhouette_pca": 0.08598879186508647,
+  "median_silhouette_pca": 0.11407262171989122,
+  "pct_negative_silhouette_pca": 28.357932725674363,
+  "existing_experiment_c_silhouette_pca": 0.08598879186508651,
+  "cluster3_n": 3376,
+  "cluster3_categories": {
+    "cluster3_core": 1560,
+    "intermediate": 840,
+    "high_cluster0": 529,
+    "high_cluster1": 447
+  },
+  "cluster3_median_pca_neighbor_fraction_c0": 0.0,
+  "cluster3_median_pca_neighbor_fraction_c1": 0.0,
+  "cluster3_median_pca_neighbor_fraction_c3": 0.9333333333333333,
+  "cluster3_median_umap_neighbor_fraction_c0": 0.0,
+  "cluster3_median_umap_neighbor_fraction_c1": 0.2,
+  "cluster3_median_umap_neighbor_fraction_c3": 0.6666666666666666,
+  "pca_mixing_diagonal": {
+    "0": 90.09478672985782,
+    "1": 88.96442059232757,
+    "2": 86.58972509417328,
+    "3": 87.10110584518168,
+    "4": 88.64454565170244,
+    "5": 81.25461254612546,
+    "6": 81.9126183929117
+  },
+  "umap_mixing_diagonal": {
+    "0": 81.84307530279094,
+    "1": 67.94408003710329,
+    "2": 80.21479522321071,
+    "3": 61.32898894154818,
+    "4": 90.52266319670353,
+    "5": 78.53874538745387,
+    "6": 38.93675527039414
+  },
+  "baseline_leiden_unchanged": true,
+  "baseline_umap_unchanged": true,
+  "n_features_documented": [
+    "area_um2",
+    "aspect_ratio",
+    "eccentricity",
+    "circularity",
+    "solidity",
+    "extent",
+    "hematoxylin_od_mean",
+    "hematoxylin_od_std",
+    "eosin_od_mean",
+    "grayscale_mean",
+    "grayscale_std",
+    "haralick_contrast",
+    "haralick_correlation",
+    "haralick_entropy",
+    "haralick_angular_second_moment",
+    "haralick_inverse_difference_moment"
+  ]
+}
