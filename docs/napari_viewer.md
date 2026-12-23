@@ -82,6 +82,30 @@ Selections use the unique pair `(roi_id, label)` and the corresponding `object_i
 
 UMAP is not recomputed during viewer interaction. The dock uses the saved `umap1_*` and `umap2_*` coordinates.
 
+## Nuclear Feature Explorer
+
+The **Nuclear Feature Explorer** dock colors nuclei by one continuous measurement at a time.
+
+1. Choose a feature group and feature.
+2. Choose filled masks, boundaries, or centroids.
+3. Optionally filter by Leiden cluster, current UMAP selection, or a measurement range.
+4. Toggle H&E and segmentation boundaries to inspect spatial organization.
+5. Switch the UMAP dock to **Continuous feature**, **ROI**, or **Stability** coloring.
+
+Default contrast limits are pooled across ROI 1 and ROI 2. Bounded features such as eccentricity can use the full 0 to 1 range. ROI-specific contrast is optional and is labeled in the dock.
+
+The explorer updates one overlay layer rather than creating a full-resolution image for every feature. It does not rerun segmentation, PCA, UMAP, or Leiden.
+
+Example:
+
+1. Select Experiment C.
+2. Select cluster 1.
+3. Select eccentricity.
+4. Display filled masks.
+5. Hide or show H&E and inspect whether highly elongated nuclei follow tissue structures.
+
+**Export selected CSV** writes a local table under `results/exports/`. Do not commit those individual-level tables.
+
 ## Automated validation versus manual GUI validation
 
 Automated validation is the `--check` command and `tests/test_coordinates.py`. Those tests convert known interior mask pixels to world coordinates, convert them back with the viewer selection logic, and confirm the label, feature row, and Leiden assignment.
@@ -96,5 +120,9 @@ Manual GUI validation still needs a person looking at the windows:
 6. Zoom and pan, then click the same nucleus again. Confirm that the highlighted mask still matches the click.
 7. Change the experiment from C to A or B. Confirm that UMAP colors, cluster layers, and the inspector cluster field all change together.
 8. Repeat steps 2 to 6 on ROI 2.
+9. In Nuclear Feature Explorer, select Experiment C, cluster 1, and eccentricity. Confirm that only cluster 1 nuclei are brightly colored and that a clicked nucleus still highlights on UMAP.
+10. Apply an eccentricity threshold such as 0.85 to 1.00 and confirm that the selected count changes.
+11. Switch UMAP coloring to Continuous feature and confirm that the UMAP uses the same feature and limits.
+12. Repeat the feature-coloring check on ROI 2.
 
 If a click highlights the wrong nucleus after zooming, stop and re-run `--check` before interpreting measurements.

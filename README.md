@@ -23,8 +23,9 @@ ROI 1 was selected from a tumor-immune margin with vessels and dense lymphocytic
 5. Unsupervised PCA / UMAP / Leiden clustering
 6. Cluster interpretation
 7. Stability and validation
-8. Random Forest classification, planned
-9. Spatial analysis, planned
+8. Leiden resolution analysis
+9. Random Forest classification, planned
+10. Spatial analysis, planned
 
 ## Completed notebooks
 
@@ -35,6 +36,7 @@ ROI 1 was selected from a tumor-immune margin with vessels and dense lymphocytic
 - [05_umap_leiden_clustering.ipynb](notebooks/05_umap_leiden_clustering.ipynb)
 - [06_cluster_interpretation.ipynb](notebooks/06_cluster_interpretation.ipynb)
 - [07_stability_and_validation.ipynb](notebooks/07_stability_and_validation.ipynb)
+- [08_leiden_resolution_analysis.ipynb](notebooks/08_leiden_resolution_analysis.ipynb)
 
 ## Current observations
 
@@ -44,6 +46,9 @@ ROI 1 was selected from a tumor-immune margin with vessels and dense lymphocytic
 - Cluster 1 is more common in ROI 1. Clusters 2, 4, and 5 are more common in ROI 2 at baseline. The cluster 1, 2, and 4 directions persist across adequately matched seeds. Clusters 5 and 6 rematch poorly.
 - Experiment C seed stability is moderate: mean ARI 0.43 across 10 seeds on a verified fixed neighborhood graph.
 - ROI 1 contains a higher fraction of elongated nuclei independently of Leiden clustering.
+- Cluster 1 is enriched for elongated nuclei, but its members still range from oval to highly elongated profiles. Nearly circular cluster 1 nuclei, defined as eccentricity < 0.40, are rare.
+- Median heatmaps hide within-cluster variation. Cluster 1 circularity is more variable than the pooled population, while its eccentricity IQR is narrower.
+- A fixed-graph resolution sweep does not support replacing the baseline resolution 0.50 partition in this iteration. Resolution 0.40 is a useful broader comparison, and 0.70 is a finer comparison.
 
 ## Evidence categories
 
@@ -82,6 +87,22 @@ Matched texture comparison:
 
 ![Matched contrast](figures/07_stability_and_validation/previews/matched_contrast_heatmaps.png)
 
+Within-cluster morphology:
+
+![Morphology violins](figures/06_cluster_interpretation/previews/violin_morphology.png)
+
+Continuous feature UMAP:
+
+![Cluster 1 feature UMAPs](figures/06_cluster_interpretation/previews/umap_cluster1_feature_views.png)
+
+Resolution sweep:
+
+![Resolution sweep](figures/08_leiden_resolution_analysis/previews/resolution_sweep_summary.png)
+
+Clustering tree:
+
+![Clustering tree](figures/08_leiden_resolution_analysis/previews/clustering_tree_seed42.png)
+
 Full-resolution versions are linked from the same folders without `previews/`.
 
 ## Viewers
@@ -103,6 +124,8 @@ python scripts/launch_napari.py --both --check
 ```
 
 The Napari layer list includes the tissue mask, yellow and black nuclear outlines, and one colored channel per Leiden cluster. Mouse selection uses the segmentation layer transform.
+
+The **Nuclear Feature Explorer** dock colors nuclei by a continuous measurement such as eccentricity or hematoxylin OD. Default display limits are pooled across both ROIs. Cluster filters, threshold filters, and UMAP coloring can be synchronized with that dock. Exported selection tables stay in `results/exports/` and are not part of the GitHub record.
 
 See [docs/napari_viewer.md](docs/napari_viewer.md), [docs/data_model.md](docs/data_model.md), [docs/glossary.md](docs/glossary.md), and [docs/references.md](docs/references.md).
 

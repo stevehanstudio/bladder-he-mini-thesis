@@ -49,6 +49,8 @@ FEATURE_DISPLAY_NAMES = {
     "leiden_A": "Experiment A cluster",
     "leiden_B": "Experiment B cluster",
     "leiden_C": "Experiment C cluster",
+    "neighborhood_stability": "Neighborhood stability",
+    "membership_retention": "Cluster membership retention",
 }
 
 FEATURE_UNITS = {
@@ -85,8 +87,52 @@ FEATURE_GROUPS = {
         "haralick_correlation",
         "haralick_angular_second_moment",
         "haralick_inverse_difference_moment",
+        "haralick_sum_of_squares_variance",
+        "haralick_sum_average",
+        "haralick_sum_variance",
+        "haralick_sum_entropy",
+        "haralick_difference_variance",
+        "haralick_difference_entropy",
+        "haralick_imc1",
+        "haralick_imc2",
+    ],
+    "Clustering stability": [
+        "neighborhood_stability",
+        "membership_retention",
+    ],
+    "Quality control": [
+        "haralick_total_pairs",
+        "haralick_n_pixels",
+        "touches_boundary",
+        "haralick_low_support",
     ],
 }
+
+RATIO_SCALE_FEATURES = {
+    "area_um2",
+    "equivalent_diameter_um",
+    "perimeter_um",
+    "aspect_ratio",
+    "hematoxylin_od_mean",
+    "hematoxylin_od_std",
+    "eosin_od_mean",
+    "grayscale_mean",
+    "grayscale_std",
+    "haralick_contrast",
+    "haralick_entropy",
+    "haralick_angular_second_moment",
+    "haralick_inverse_difference_moment",
+    "haralick_sum_of_squares_variance",
+    "haralick_sum_average",
+    "haralick_sum_variance",
+    "haralick_sum_entropy",
+    "haralick_difference_variance",
+    "haralick_difference_entropy",
+    "haralick_total_pairs",
+    "haralick_n_pixels",
+}
+
+BOUNDED_01_FEATURES = {"eccentricity", "circularity", "solidity", "extent", "neighborhood_stability", "membership_retention"}
 
 
 def display_name(column: str) -> str:

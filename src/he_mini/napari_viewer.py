@@ -464,6 +464,13 @@ class ViewerSession:
         self.inspector = None
         self.controls = None
         self.umap = None
+        self.feature_explorer = None
+        self.umap_color_mode = "leiden"
+        self.feature_name = "eccentricity"
+        self.feature_cmap = "viridis"
+        self.feature_limits = (0.0, 1.0)
+        self.feature_invert = False
+        self.feature_table = None
 
     def add_listener(self, callback: Callable[[], None]) -> None:
         self.listeners.append(callback)
@@ -852,6 +859,8 @@ class UMAPDock:
         self.opacity.setValue(0.75)
         self.mode = QComboBox()
         self.mode.addItems(["Click", "Rectangle", "Lasso"])
+        self.color_mode = QComboBox()
+        self.color_mode.addItems(["Leiden cluster", "Continuous feature", "ROI", "Stability"])
         reset = QPushButton("Reset view")
         clear = QPushButton("Clear selection")
         reset.clicked.connect(self.reset_view)
@@ -861,6 +870,7 @@ class UMAPDock:
         controls.addWidget(QLabel("Opacity"))
         controls.addWidget(self.opacity)
         controls.addWidget(self.mode)
+        controls.addWidget(self.color_mode)
         controls.addWidget(reset)
         controls.addWidget(clear)
         self.highlight = QCheckBox("Highlight selected cluster and dim others")
@@ -891,6 +901,7 @@ class UMAPDock:
         )
         self.lasso = LassoSelector(self.ax, self.on_lasso)
         self.mode.currentTextChanged.connect(self._update_mode)
+        self.color_mode.currentTextChanged.connect(self._set_color_mode)
         self.widget.keyPressEvent = self._key_press
         session.umap = self
         session.add_listener(self.redraw)
@@ -911,6 +922,16 @@ class UMAPDock:
     def _update_mode(self, mode: str) -> None:
         self.rect.set_active(mode == "Rectangle")
         self.lasso.set_active(mode == "Lasso")
+
+    def _set_color_mode(self, mode: str) -> None:
+        mapping = {
+            "Leiden cluster": "leiden",
+            "Continuous feature": "feature",
+            "ROI": "roi",
+            "Stability": "stability",
+        }
+        self.session.umap_color_mode = mapping.get(mode, "leiden")
+        self.redraw()
 
     def _clustered(self) -> pd.DataFrame:
         return self.bundle["clustered"]
@@ -969,28 +990,55 @@ class UMAPDock:
         colors = []
         alphas = []
         sizes = []
-        for cluster in labels:
-            rgb = cluster_rgb(int(cluster))
-            show = visible is None or int(cluster) in visible
-            dim = False
-            if highlight_mode and selected_clusters:
-                dim = int(cluster) not in selected_clusters
-            elif highlight_mode and self.session.selected_label > 0:
-                row = lookup_nucleus(
-                    self.bundle["clustered"], self.bundle["roi_id"], self.session.selected_label
-                )
-                if row is not None:
-                    dim = int(cluster) != int(row[f"leiden_{self.session.experiment}"])
-            if not show:
-                colors.append((0.8, 0.8, 0.8))
-                alphas.append(0.0)
-            elif dim:
-                colors.append((0.7, 0.7, 0.7))
-                alphas.append(0.18)
-            else:
-                colors.append(rgb)
-                alphas.append(float(self.opacity.value()))
-            sizes.append(float(self.size.value()))
+        clustered = self._clustered()
+        color_mode = getattr(self.session, "umap_color_mode", "leiden")
+        feature_values = None
+        if color_mode == "feature" and getattr(self.session, "feature_name", None) in clustered.columns:
+            feature_values = clustered[self.session.feature_name].to_numpy(dtype=float)
+        elif color_mode == "stability" and "neighborhood_stability" in clustered.columns:
+            feature_values = clustered["neighborhood_stability"].to_numpy(dtype=float)
+        if feature_values is not None:
+            from he_mini.feature_overlay import colorize
+
+            vmin, vmax = getattr(self.session, "feature_limits", (np.nanmin(feature_values), np.nanmax(feature_values)))
+            rgba = colorize(
+                feature_values,
+                getattr(self.session, "feature_cmap", "viridis"),
+                float(vmin),
+                float(vmax),
+                invert=getattr(self.session, "feature_invert", False),
+            )
+            for i, cluster in enumerate(labels):
+                show = visible is None or int(cluster) in visible
+                colors.append(tuple(rgba[i, :3]) if show else (0.8, 0.8, 0.8))
+                alphas.append(float(self.opacity.value()) if show else 0.0)
+                sizes.append(float(self.size.value()))
+        else:
+            for i, cluster in enumerate(labels):
+                if color_mode == "roi":
+                    rgb = (0.12, 0.47, 0.71) if clustered.iloc[i].roi_id == "ROI_1" else (0.84, 0.15, 0.16)
+                else:
+                    rgb = cluster_rgb(int(cluster))
+                show = visible is None or int(cluster) in visible
+                dim = False
+                if highlight_mode and selected_clusters:
+                    dim = int(cluster) not in selected_clusters
+                elif highlight_mode and self.session.selected_label > 0:
+                    row = lookup_nucleus(
+                        self.bundle["clustered"], self.bundle["roi_id"], self.session.selected_label
+                    )
+                    if row is not None:
+                        dim = int(cluster) != int(row[f"leiden_{self.session.experiment}"])
+                if not show:
+                    colors.append((0.8, 0.8, 0.8))
+                    alphas.append(0.0)
+                elif dim:
+                    colors.append((0.7, 0.7, 0.7))
+                    alphas.append(0.18)
+                else:
+                    colors.append(rgb)
+                    alphas.append(float(self.opacity.value()))
+                sizes.append(float(self.size.value()))
         self.ax.scatter(x, y, s=sizes, c=colors, alpha=alphas, linewidths=0)
         selected_mask = np.isin(self._clustered()["label"].to_numpy(), self.session.selected_labels)
         if selected_mask.any():
@@ -1117,6 +1165,13 @@ def build_viewer(roi_id: str = "ROI_1", experiment: str = "C", show: bool = True
     viewer.window.add_dock_widget(inspector.widget, name="Nucleus inspector", area="right")
     viewer.window.add_dock_widget(controls.widget, name="Leiden controls", area="right")
     add_umap_dock(viewer, bundle, inspector, experiment=experiment)
+    try:
+        from he_mini.napari_features import FeatureExplorer
+
+        explorer = FeatureExplorer(session)
+        viewer.window.add_dock_widget(explorer.widget, name="Nuclear Feature Explorer", area="right")
+    except Exception as exc:
+        print("Nuclear Feature Explorer unavailable:", type(exc).__name__, exc)
     _SESSIONS[viewer] = session
     return viewer
 
