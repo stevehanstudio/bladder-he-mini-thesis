@@ -983,7 +983,7 @@ Tracked count: 29
 ## Safer external materials
 
 - `submission/Steve_Han_Computational_Pathology_Mini_Thesis.ipynb`
-- `submission/Steve_Han_Computational_Pathology_Mini_Thesis_submission_safe.pdf`
+- `submission/final/Steve_Han_Computational_Pathology_Mini_Thesis.pdf`
 - Quantitative plots without tissue backgrounds, such as PCA, UMAP, heatmaps, ARI, composition charts, and aggregate annotation counts.
 
 ## Identifiers kept out of public documentation

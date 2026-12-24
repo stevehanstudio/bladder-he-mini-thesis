@@ -26,7 +26,8 @@ SUB = ROOT / "submission"
 FIG_OUT = SUB / "figures"
 SAFE_FIG_OUT = SUB / "figures_safe"
 DOCX_PATH = SUB / "Steve_Han_Computational_Pathology_Mini_Thesis.docx"
-SAFE_DOCX_PATH = SUB / "Steve_Han_Computational_Pathology_Mini_Thesis_submission_safe.docx"
+FINAL_DIR = SUB / "final"
+SAFE_DOCX_PATH = FINAL_DIR / "Steve_Han_Computational_Pathology_Mini_Thesis.docx"
 MD_PATH = SUB / "mini_thesis_source.md"
 VERIFY_PATH = SUB / "result_verification.md"
 IMAGE_USE_NOTE = (
@@ -37,12 +38,9 @@ IMAGE_USE_NOTE = (
 IMAGE_CAPTION_NOTE = (
     " Confidential unpublished H&E images from the Peng He Lab, UCSF; not for redistribution."
 )
-GITHUB_URL = "https://github.com/stevehanstudio/bladder-he-mini-thesis"
-COLAB_URL = (
-    "https://colab.research.google.com/github/stevehanstudio/"
-    "bladder-he-mini-thesis/blob/main/submission/"
-    "Steve_Han_Computational_Pathology_Mini_Thesis.ipynb"
-)
+COLAB_URL = "https://colab.research.google.com/drive/1_SpOxnKXecdCQXDYqHCoeXm5mQgtr4qj"
+COLAB_LINK_TEXT = "Open Computational Companion Notebook in Google Colab"
+WORKSHOP_NAME = "OmicsLogic Applied Computational Pathology Workshop"
 
 NAVY = RGBColor(31, 78, 121)
 BLACK = RGBColor(0, 0, 0)
@@ -710,26 +708,36 @@ ABSTRACT = (
     "interpretation."
 )
 
+REFS = [
+    "1. Ruifrok, A. C. & Johnston, D. A. Quantification of histochemical staining by color deconvolution. Analytical and Quantitative Cytology and Histology 23, 291–299 (2001).",
+    "2. Stringer, C., Wang, T., Michaelos, M. & Pachitariu, M. Cellpose: a generalist algorithm for cellular segmentation. Nature Methods 18, 100–106 (2021). https://doi.org/10.1038/s41592-020-01018-x",
+    "3. Pachitariu, M., Rariden, M. & Stringer, C. Cellpose4: improved generalization for biological segmentation. Nature Methods (2026). https://doi.org/10.1038/s41592-026-03283-8",
+    "4. Haralick, R. M., Shanmugam, K. & Dinstein, I. Textural features for image classification. IEEE Transactions on Systems, Man, and Cybernetics SMC-3, 610–621 (1973). https://doi.org/10.1109/TSMC.1973.4309314",
+    "5. Traag, V. A., Waltman, L. & van Eck, N. J. From Louvain to Leiden: guaranteeing well-connected communities. Scientific Reports 9, 5233 (2019). https://doi.org/10.1038/s41598-019-41695-z",
+    "6. McInnes, L., Healy, J. & Melville, J. UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction. arXiv:1802.03426 (2018). https://doi.org/10.48550/arXiv.1802.03426",
+    "7. napari contributors. napari: a multi-dimensional image viewer for Python. Zenodo (2019). https://doi.org/10.5281/zenodo.3555620",
+    "8. Rousseeuw, P. J. Silhouettes: a graphical aid to the interpretation and validation of cluster analysis. Journal of Computational and Applied Mathematics 20, 53–65 (1987). https://doi.org/10.1016/0377-0427(87)90125-7",
+    "9. Hubert, L. & Arabie, P. Comparing partitions. Journal of Classification 2, 193–218 (1985). https://doi.org/10.1007/BF01908075",
+    "10. Jaccard, P. The distribution of the flora in the alpine zone. New Phytologist 11, 37–50 (1912). https://doi.org/10.1111/j.1469-8137.1912.tb05611.x",
+]
+
+
 def thesis_markdown() -> str:
     return f"""# Computational Analysis of Nuclear Morphological Heterogeneity in Bladder Tissue Using H&E Histopathology Images
 
 **Steve Han**  
-OmicsLogic Computational Pathology Workshop  
+{WORKSHOP_NAME}  
 December 2026  
 
-Open computational companion notebook in Google Colab: {COLAB_URL}
-
-GitHub: {GITHUB_URL}
+{COLAB_LINK_TEXT}: {COLAB_URL}
 
 ## Abstract
 
 {ABSTRACT}
 
-**Keywords:** Computational pathology, hematoxylin and eosin, nuclear morphology, Cellpose-SAM, Haralick texture, Leiden clustering, bladder tissue.
-
 ## 1. Introduction
 
-H&E staining remains the standard method for viewing nuclear and tissue architecture. Computational pathology converts those images into measurements that can be compared across regions [1]. Nuclear size, shape, staining intensity, and chromatin texture are useful H&E descriptors, but they depend on the nuclear boundaries from which they are calculated [2, 3].
+H&E staining remains the standard method for viewing nuclear and tissue architecture. Nuclear size, shape, staining intensity, and chromatin texture are useful H&E descriptors, but they depend on the nuclear boundaries from which they are calculated.
 
 The workshop demonstrated Random Forest classification of tumor cells and tumor-infiltrating lymphocytes. The bladder H&E dataset used here lacks independently verified cell-type annotations. This study therefore used unsupervised clustering to explore nuclear morphological heterogeneity. Generating training labels solely from nuclear area and staining thresholds could introduce circularity when those same measurements are later used as predictive features. A manual annotation pilot was initiated to evaluate the feasibility of a future supervised workflow. Unsupervised clustering is not equivalent to validated supervised classification.
 
@@ -745,9 +753,9 @@ The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and 
 
 ### 2.2 Analysis decisions
 
-Color deconvolution used the Ruifrok–Johnston vectors in `skimage.color.rgb2hed` [2, 14]. The HED transformation uses hematoxylin, eosin, and DAB stain vectors. Only the estimated hematoxylin and eosin components were used. Estimated hematoxylin optical density is an image-derived stain estimate, not DNA-specific fluorescence. Cellpose diameter 50 is an inference rescaling parameter, not a measured nuclear diameter. Equivalent diameter was computed as \(d = 2\\sqrt{{A/\\pi}}\). Clustering feature sets A–C are distinct from segmentation inputs A–D.
+Color deconvolution used the Ruifrok–Johnston vectors in `skimage.color.rgb2hed` [1]. The HED transformation uses hematoxylin, eosin, and DAB stain vectors. Only the estimated hematoxylin and eosin components were used. Estimated hematoxylin optical density is an image-derived stain estimate, not DNA-specific fluorescence. Nuclear segmentation used Cellpose-SAM [2, 3]. Cellpose diameter 50 is an inference rescaling parameter, not a measured nuclear diameter. Equivalent diameter was computed as \(d = 2\\sqrt{{A/\\pi}}\). Clustering feature sets A–C are distinct from segmentation inputs A–D.
 
-Eligible nuclei excluded objects touching the ROI boundary or lacking valid Haralick measurements. Feature set C, the baseline clustering analysis, combined morphology, stain intensity, and five Haralick features. PCA, Leiden clustering, and UMAP used the settings in Table 1. UMAP was not used to construct the Leiden graph. Stability used a verified fixed neighborhood graph. Six 1,024 × 1,024 pixel fields were used for the segmentation-input comparison. A blinded Napari interface recorded 21 unique ROI 1 annotations from one review pass. Those labels are not independent expert pathology ground truth, and no classifier was trained.
+Eligible nuclei excluded objects touching the ROI boundary or lacking valid Haralick measurements [4]. Feature set C, the baseline clustering analysis, combined morphology, stain intensity, and five Haralick features. PCA, Leiden clustering [5], and UMAP [6] used the settings in Table 1. UMAP was not used to construct the Leiden graph. Stability used a verified fixed neighborhood graph. Six 1,024 × 1,024 pixel fields were used for the segmentation-input comparison. A blinded Napari interface [7] recorded 21 unique ROI 1 annotations from one review pass. Those labels are not independent expert pathology ground truth, and no classifier was trained.
 
 ## 3. Results
 
@@ -759,17 +767,17 @@ Eligible-nucleus median diameter was 4.19 µm in ROI 1 and 4.20 µm in ROI 2. RO
 
 ### 3.2 Unsupervised clustering and spatial distribution
 
-Feature set C retained 7 principal components and 92.3% of variance (Figure 3A). Leiden clustering produced 7 groups. The low silhouette score of 0.086 indicates weak separation among the seven clusters in the selected principal component space. The observed overlap is consistent with gradual morphological variation, although the underlying population structure remains uncertain. UMAP showed overlapping neighborhoods rather than isolated islands (Figure 3B).
+Feature set C retained 7 principal components and 92.3% of variance (Figure 3A). Leiden clustering produced 7 groups. The low silhouette score of 0.086 indicates weak separation among the seven clusters in the selected principal component space [8]. The observed overlap is consistent with gradual morphological variation, although the underlying population structure remains uncertain. UMAP showed overlapping neighborhoods rather than isolated islands (Figure 3B).
 
 Cluster medians distinguished descriptive groups (Figure 3C; Table 3). Cluster 1 contained more elongated profiles and was more common in ROI 1 (28.8% versus 18.0%). Cluster 4 contained larger, paler profiles. Spatial maps showed mixed local neighborhoods rather than exclusive regional occupancy (Figure 4A, B). These labels remain descriptive. The next question is whether the same groups reappear when Leiden is restarted.
 
 ### 3.3 Clustering stability
 
-Across 45 seed pairs on the fixed graph, mean ARI was 0.431, median 0.426, minimum 0.289, and maximum 0.565 (Figure 4C). Graph reconstruction was exact, so the variability came from Leiden initialization. Neighborhood-stability medians were high within the baseline partition (0.867–0.963; Figure 4D), but clusters 5 and 6 rematched poorly across seeds. Some composition findings are more reproducible than the identities of the smaller clusters. The next question is whether the measured objects themselves depend on segmentation input.
+Across 45 seed pairs on the fixed graph, mean ARI was 0.431, median 0.426, minimum 0.289, and maximum 0.565 (Figure 4C) [9]. Graph reconstruction was exact, so the variability came from Leiden initialization. Neighborhood-stability medians were high within the baseline partition (0.867–0.963; Figure 4D), but clusters 5 and 6 rematched poorly across seeds. Some composition findings are more reproducible than the identities of the smaller clusters. The next question is whether the measured objects themselves depend on segmentation input.
 
 ### 3.4 Effects of segmentation strategy
 
-Across six fields, inputs A–D detected 4,495, 5,211, 6,182, and 5,367 objects, with pooled median diameters of 4.05, 4.08, 5.55, and 4.24 µm (Table 4). Relative to input A, input C increased object count by 37.5% and pooled median diameter by 37.2%. At IoU ≥ 0.50, A-to-C match rates ranged from 22.9% in F4 to 80.2% in F6. Input C often extended beyond dark nuclear interiors (Figure 5). Input C is an expanded segmentation input, not validated whole-cell segmentation. RGB input A was retained as the reference nuclear method.
+Across six fields, inputs A–D detected 4,495, 5,211, 6,182, and 5,367 objects, with pooled median diameters of 4.05, 4.08, 5.55, and 4.24 µm (Table 4). Relative to input A, input C increased object count by 37.5% and pooled median diameter by 37.2%. At IoU ≥ 0.50, A-to-C match rates ranged from 22.9% in F4 to 80.2% in F6 [10]. Input C often extended beyond dark nuclear interiors (Figure 5). Input C is an expanded segmentation input, not validated whole-cell segmentation. RGB input A was retained as the reference nuclear method.
 
 ### 3.5 Erythrocyte-like detections and annotation pilot
 
@@ -799,22 +807,7 @@ A reproducible H&E workflow segmented 21,679 nuclear profiles and quantified 21,
 
 ## 7. References
 
-1. Bera, K., Schalper, K. A., Rimm, D. L., Velcheti, V. & Madabhushi, A. Artificial intelligence in digital pathology. Nature Reviews Clinical Oncology 16, 703–715 (2019). https://doi.org/10.1038/s41571-019-0252-y
-2. Ruifrok, A. C. & Johnston, D. A. Quantification of histochemical staining by color deconvolution. Analytical and Quantitative Cytology and Histology 23, 291–299 (2001).
-3. Haralick, R. M., Shanmugam, K. & Dinstein, I. Textural features for image classification. IEEE Transactions on Systems, Man, and Cybernetics SMC-3, 610–621 (1973). https://doi.org/10.1109/TSMC.1973.4309314
-4. Jolliffe, I. T. Principal Component Analysis, 2nd edition. Springer (2002). https://doi.org/10.1007/b98835
-5. McInnes, L., Healy, J. & Melville, J. UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction. arXiv:1802.03426 (2018). https://doi.org/10.48550/arXiv.1802.03426
-6. Traag, V. A., Waltman, L. & van Eck, N. J. From Louvain to Leiden: guaranteeing well-connected communities. Scientific Reports 9, 5233 (2019). https://doi.org/10.1038/s41598-019-41695-z
-7. Hubert, L. & Arabie, P. Comparing partitions. Journal of Classification 2, 193–218 (1985). https://doi.org/10.1007/BF01908075
-8. Jaccard, P. The distribution of the flora in the alpine zone. New Phytologist 11, 37–50 (1912). https://doi.org/10.1111/j.1469-8137.1912.tb05611.x
-9. Rousseeuw, P. J. Silhouettes: a graphical aid to the interpretation and validation of cluster analysis. Journal of Computational and Applied Mathematics 20, 53–65 (1987). https://doi.org/10.1016/0377-0427(87)90125-7
-10. napari contributors. napari: a multi-dimensional image viewer for Python. Zenodo. https://doi.org/10.5281/zenodo.3555620
-11. napari stable documentation. https://napari.org/stable/
-12. scikit-image regionprops documentation. https://scikit-image.org/docs/stable/api/skimage.measure.html
-13. Coelho, L. P. Mahotas: Open source software for scriptable computer vision. Journal of Open Research Software 1, e3 (2013). https://doi.org/10.5334/jors.ac
-14. van der Walt, S. et al. scikit-image: image processing in Python. PeerJ 2, e453 (2014). https://doi.org/10.7717/peerj.453
-15. Stringer, C., Wang, T., Michaelos, M. & Pachitariu, M. Cellpose: a generalist algorithm for cellular segmentation. Nature Methods 18, 100–106 (2021). https://doi.org/10.1038/s41592-020-01018-x
-16. Pachitariu, M., Rariden, M. & Stringer, C. Cellpose-SAM: superhuman generalization for cellular segmentation. bioRxiv (2025). https://doi.org/10.1101/2025.04.28.651001
+{chr(10).join(REFS)}
 """
 
 
@@ -857,26 +850,6 @@ Clustering feature sets A/B/C are distinct from Notebook 12 segmentation inputs 
     VERIFY_PATH.write_text(text)
 
 
-REFS = [
-    "1. Bera, K., Schalper, K. A., Rimm, D. L., Velcheti, V. & Madabhushi, A. Artificial intelligence in digital pathology — new tools for diagnosis and precision oncology. Nature Reviews Clinical Oncology 16, 703–715 (2019). https://doi.org/10.1038/s41571-019-0252-y",
-    "2. Ruifrok, A. C. & Johnston, D. A. Quantification of histochemical staining by color deconvolution. Analytical and Quantitative Cytology and Histology 23, 291–299 (2001).",
-    "3. Haralick, R. M., Shanmugam, K. & Dinstein, I. Textural features for image classification. IEEE Transactions on Systems, Man, and Cybernetics SMC-3, 610–621 (1973). https://doi.org/10.1109/TSMC.1973.4309314",
-    "4. Jolliffe, I. T. Principal Component Analysis, 2nd edition. Springer (2002). https://doi.org/10.1007/b98835",
-    "5. McInnes, L., Healy, J. & Melville, J. UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction. arXiv:1802.03426 (2018). https://doi.org/10.48550/arXiv.1802.03426",
-    "6. Traag, V. A., Waltman, L. & van Eck, N. J. From Louvain to Leiden: guaranteeing well-connected communities. Scientific Reports 9, 5233 (2019). https://doi.org/10.1038/s41598-019-41695-z",
-    "7. Hubert, L. & Arabie, P. Comparing partitions. Journal of Classification 2, 193–218 (1985). https://doi.org/10.1007/BF01908075",
-    "8. Jaccard, P. The distribution of the flora in the alpine zone. New Phytologist 11, 37–50 (1912). https://doi.org/10.1111/j.1469-8137.1912.tb05611.x",
-    "9. Rousseeuw, P. J. Silhouettes: a graphical aid to the interpretation and validation of cluster analysis. Journal of Computational and Applied Mathematics 20, 53–65 (1987). https://doi.org/10.1016/0377-0427(87)90125-7",
-    "10. napari contributors. napari: a multi-dimensional image viewer for Python. Zenodo. https://doi.org/10.5281/zenodo.3555620",
-    "11. napari stable documentation. https://napari.org/stable/",
-    "12. scikit-image regionprops documentation. https://scikit-image.org/docs/stable/api/skimage.measure.html",
-    "13. Coelho, L. P. Mahotas: Open source software for scriptable computer vision. Journal of Open Research Software 1, e3 (2013). https://doi.org/10.5334/jors.ac",
-    "14. van der Walt, S. et al. scikit-image: image processing in Python. PeerJ 2, e453 (2014). https://doi.org/10.7717/peerj.453",
-    "15. Stringer, C., Wang, T., Michaelos, M. & Pachitariu, M. Cellpose: a generalist algorithm for cellular segmentation. Nature Methods 18, 100–106 (2021). https://doi.org/10.1038/s41592-020-01018-x",
-    "16. Pachitariu, M., Rariden, M. & Stringer, C. Cellpose-SAM: superhuman generalization for cellular segmentation. bioRxiv (2025). https://doi.org/10.1101/2025.04.28.651001",
-]
-
-
 def add_title_block(doc, subtitle: str | None = None) -> None:
     add_paragraph(
         doc,
@@ -886,28 +859,19 @@ def add_title_block(doc, subtitle: str | None = None) -> None:
     if subtitle:
         add_paragraph(doc, subtitle, size=11, italic=True, align="center", first_line=False, space_after=4)
     add_paragraph(doc, "Steve Han", size=12, align="center", first_line=False, space_after=0)
-    add_paragraph(doc, "OmicsLogic Computational Pathology Workshop", size=11, italic=True, align="center", first_line=False, space_after=0)
+    add_paragraph(doc, WORKSHOP_NAME, size=11, italic=True, align="center", first_line=False, space_after=0)
     add_paragraph(doc, "December 2026", size=11, align="center", first_line=False, space_after=2)
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_after = Pt(0)
-    add_hyperlink(p, "Open computational companion notebook in Google Colab", COLAB_URL, size=10)
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(8)
-    add_hyperlink(p, GITHUB_URL, GITHUB_URL, size=10)
+    add_hyperlink(p, COLAB_LINK_TEXT, COLAB_URL, size=10)
 
 
 def add_common_front_matter(doc, figures=None, illustrated: bool = True) -> None:
     add_heading_styled(doc, "Abstract")
     add_paragraph(doc, ABSTRACT, align="justify", space_after=6)
-    add_paragraph(
-        doc,
-        "Keywords: Computational pathology, hematoxylin and eosin, nuclear morphology, Cellpose-SAM, Haralick texture, Leiden clustering, bladder tissue.",
-        italic=True, first_line=False, space_after=6,
-    )
     add_heading_styled(doc, "1. Introduction")
-    add_paragraph(doc, "H&E staining remains the standard method for viewing nuclear and tissue architecture. Computational pathology converts those images into measurements that can be compared across regions [1]. Nuclear size, shape, staining intensity, and chromatin texture are useful H&E descriptors, but they depend on the nuclear boundaries from which they are calculated [2, 3].", align="justify", space_after=6)
+    add_paragraph(doc, "H&E staining remains the standard method for viewing nuclear and tissue architecture. Nuclear size, shape, staining intensity, and chromatin texture are useful H&E descriptors, but they depend on the nuclear boundaries from which they are calculated.", align="justify", space_after=6)
     add_paragraph(doc, "The workshop demonstrated Random Forest classification of tumor cells and tumor-infiltrating lymphocytes. The bladder H&E dataset used here lacks independently verified cell-type annotations. This study therefore used unsupervised clustering to explore nuclear morphological heterogeneity. Generating training labels solely from nuclear area and staining thresholds could introduce circularity when those same measurements are later used as predictive features. A manual annotation pilot was initiated to evaluate the feasibility of a future supervised workflow. Unsupervised clustering is not equivalent to validated supervised classification.", align="justify", space_after=6)
     add_paragraph(doc, "Research question. To what extent can nuclear morphology, staining intensity, and texture features from H&E-stained bladder tissue characterize nuclear heterogeneity, and how sensitive are the resulting interpretations to segmentation strategy and unsupervised clustering stability?", align="justify", space_after=6)
     add_heading_styled(doc, "2. Materials and Methods")
@@ -919,8 +883,8 @@ def add_common_front_matter(doc, figures=None, illustrated: bool = True) -> None
         add_figure(doc, figures["fig1"], "Figure 1. Tissue overview. (A) Whole-slide H&E thumbnail with ROI 1 and ROI 2 locations and a 5 mm scale bar. (B) Native 40× ROI crops showing F1 dense dark profiles, F2 vascular field, F3 erythrocyte-rich field, F4 suspected fold, F5 mixed morphology, and F6 sparse profiles. Descriptive field names are visual labels, not confirmed diagnoses." + IMAGE_CAPTION_NOTE)
         add_paragraph(doc, "Figure 1 shows that the two ROIs are spatially separate and that the later comparison fields sample dense, vascular, erythrocyte-rich, fold-like, mixed, and sparse regions. The next analysis asks whether nuclear boundaries and feature distributions differ between these regions.", align="justify", space_after=6)
     add_heading_styled(doc, "2.2 Analysis decisions", level=2)
-    add_paragraph(doc, "Color deconvolution used the Ruifrok–Johnston vectors in skimage.color.rgb2hed [2, 14]. The HED transformation uses hematoxylin, eosin, and DAB stain vectors. Only the estimated hematoxylin and eosin components were used. Estimated hematoxylin optical density is an image-derived stain estimate, not DNA-specific fluorescence. Cellpose diameter 50 is an inference rescaling parameter, not a measured nuclear diameter. Equivalent diameter was computed as d = 2√(A/π). Clustering feature sets A–C are distinct from segmentation inputs A–D.", align="justify", space_after=6)
-    add_paragraph(doc, "Eligible nuclei excluded objects touching the ROI boundary or lacking valid Haralick measurements. Feature set C, the baseline clustering analysis, combined morphology, stain intensity, and five Haralick features. PCA, Leiden clustering, and UMAP used the settings in Table 1. UMAP was not used to construct the Leiden graph. Stability used a verified fixed neighborhood graph. Six 1,024 × 1,024 pixel fields were used for the segmentation-input comparison. A blinded Napari interface recorded 21 unique ROI 1 annotations from one review pass. Those labels are not independent expert pathology ground truth, and no classifier was trained.", align="justify", space_after=6)
+    add_paragraph(doc, "Color deconvolution used the Ruifrok–Johnston vectors in skimage.color.rgb2hed [1]. The HED transformation uses hematoxylin, eosin, and DAB stain vectors. Only the estimated hematoxylin and eosin components were used. Estimated hematoxylin optical density is an image-derived stain estimate, not DNA-specific fluorescence. Nuclear segmentation used Cellpose-SAM [2, 3]. Cellpose diameter 50 is an inference rescaling parameter, not a measured nuclear diameter. Equivalent diameter was computed as d = 2√(A/π). Clustering feature sets A–C are distinct from segmentation inputs A–D.", align="justify", space_after=6)
+    add_paragraph(doc, "Eligible nuclei excluded objects touching the ROI boundary or lacking valid Haralick measurements [4]. Feature set C, the baseline clustering analysis, combined morphology, stain intensity, and five Haralick features. PCA, Leiden clustering [5], and UMAP [6] used the settings in Table 1. UMAP was not used to construct the Leiden graph. Stability used a verified fixed neighborhood graph. Six 1,024 × 1,024 pixel fields were used for the segmentation-input comparison. A blinded Napari interface [7] recorded 21 unique ROI 1 annotations from one review pass. Those labels are not independent expert pathology ground truth, and no classifier was trained.", align="justify", space_after=6)
 
 
 def add_results_tables(doc) -> None:
@@ -1011,7 +975,7 @@ def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path
     if illustrated:
         add_title_block(doc)
     else:
-        add_title_block(doc, "Submission-safe quantitative report")
+        add_title_block(doc, "Quantitative Analysis Report")
         add_paragraph(doc, "This version excludes microscopy images and segmentation overlays. It retains quantitative plots and the same numerical findings as the illustrated manuscript.", italic=True, first_line=False, space_after=6)
     add_common_front_matter(doc, figures=figures, illustrated=illustrated)
 
@@ -1043,7 +1007,7 @@ def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path
         add_paragraph(doc, "Figure 1 shows overlapping but non-identical feature distributions. Area and diameter are right-skewed, while eccentricity and texture vary continuously. These measurements do not identify cell types. The next question is whether the combined feature space contains discrete groups.", align="justify", space_after=6)
 
     add_heading_styled(doc, "3.2 Unsupervised clustering and spatial distribution", level=2)
-    add_paragraph(doc, "Feature set C retained 7 principal components and 92.3% of variance. Leiden clustering produced 7 groups. The low silhouette score of 0.086 indicates weak separation among the seven clusters in the selected principal component space. The observed overlap is consistent with gradual morphological variation, although the underlying population structure remains uncertain [9].", align="justify", space_after=6)
+    add_paragraph(doc, "Feature set C retained 7 principal components and 92.3% of variance. Leiden clustering produced 7 groups. The low silhouette score of 0.086 indicates weak separation among the seven clusters in the selected principal component space [8]. The observed overlap is consistent with gradual morphological variation, although the underlying population structure remains uncertain.", align="justify", space_after=6)
     add_paragraph(doc, "Cluster 1 contained more elongated profiles and was more common in ROI 1 (28.8% versus 18.0%). Cluster 4 contained larger, paler profiles. These labels remain descriptive (Table 3).", align="justify", space_after=6)
     if illustrated:
         add_figure(doc, figures["fig3"], "Figure 3. Clustering feature set C. (A) Cumulative PCA variance; seven components were retained to exceed 90%. (B) UMAP display colored by Leiden cluster. UMAP was used for visualization only. (C) Cluster median heatmap of morphology, staining, and Haralick features.")
@@ -1059,10 +1023,10 @@ def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path
         add_paragraph(doc, "Figure 3 shows that cluster 1 is more common in ROI 1, while pairwise ARI remains only moderate. The next question is whether the measured objects themselves depend on segmentation input.", align="justify", space_after=6)
 
     add_heading_styled(doc, "3.3 Clustering stability", level=2)
-    add_paragraph(doc, "Across 45 seed pairs on the fixed graph, mean ARI was 0.431, median 0.426, minimum 0.289, and maximum 0.565. Graph reconstruction was exact, so the variability came from Leiden initialization. Neighborhood-stability medians were high within the baseline partition (0.867–0.963), but clusters 5 and 6 rematched poorly across seeds.", align="justify", space_after=6)
+    add_paragraph(doc, "Across 45 seed pairs on the fixed graph, mean ARI was 0.431, median 0.426, minimum 0.289, and maximum 0.565 [9]. Graph reconstruction was exact, so the variability came from Leiden initialization. Neighborhood-stability medians were high within the baseline partition (0.867–0.963), but clusters 5 and 6 rematched poorly across seeds.", align="justify", space_after=6)
 
     add_heading_styled(doc, "3.4 Effects of segmentation strategy", level=2)
-    add_paragraph(doc, "Across six fields, inputs A–D detected 4,495, 5,211, 6,182, and 5,367 objects, with pooled median diameters of 4.05, 4.08, 5.55, and 4.24 µm (Table 4). Relative to input A, input C increased object count by 37.5% and pooled median diameter by 37.2%. At IoU ≥ 0.50, A-to-C match rates ranged from 22.9% in F4 to 80.2% in F6. Input C is an expanded segmentation input, not validated whole-cell segmentation. RGB input A was retained as the reference nuclear method.", align="justify", space_after=6)
+    add_paragraph(doc, "Across six fields, inputs A–D detected 4,495, 5,211, 6,182, and 5,367 objects, with pooled median diameters of 4.05, 4.08, 5.55, and 4.24 µm (Table 4). Relative to input A, input C increased object count by 37.5% and pooled median diameter by 37.2%. At IoU ≥ 0.50, A-to-C match rates ranged from 22.9% in F4 to 80.2% in F6 [10]. Input C is an expanded segmentation input, not validated whole-cell segmentation. RGB input A was retained as the reference nuclear method.", align="justify", space_after=6)
     add_table(
         doc,
         ["Input", "Objects", "Pooled median diameter (µm)", "Pooled median area (µm²)"],
@@ -1123,6 +1087,7 @@ def main() -> None:
     words = len(ABSTRACT.split())
     if not 200 <= words <= 250:
         raise SystemExit(f"Abstract word count {words} is outside 200–250")
+    FINAL_DIR.mkdir(parents=True, exist_ok=True)
     build_docx(figures, illustrated=True, path=DOCX_PATH)
     build_docx(safe_figures, illustrated=False, path=SAFE_DOCX_PATH)
     print(f"Wrote {DOCX_PATH}")
