@@ -25,6 +25,8 @@ CELLS = [
 
 This notebook asks why a separated hematoxylin-and-eosin input produced larger Cellpose-SAM masks, and what tissue information those extra pixels contain. It does not change the baseline RGB segmentation, feature tables, PCA, UMAP, Leiden labels, or stability results.
 
+The H&E images shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 ## Table of contents
 
 0. [Spatial sampling overview](#12.0-spatial-sampling-overview)

@@ -36,6 +36,8 @@ NOTEBOOK_06 = [
 
 This notebook interprets the saved Experiment C Leiden clusters. It does not change the baseline partition, train a classifier, or assign biological cell types.
 
+Nuclear galleries and H&E context images shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 The two ROIs are selected fields from one specimen. Cluster percentages describe these fields only.
 
 Previous notebook: [05_umap_leiden_clustering.ipynb](05_umap_leiden_clustering.ipynb).  
@@ -272,6 +274,8 @@ NOTEBOOK_07 = [
 # 7. Stability and validation
 
 This notebook examines Leiden stability, ROI composition robustness, clustering-independent morphology, and texture quality control. It does not change the baseline seed-42 partition.
+
+Any H&E review images shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
 
 Previous notebooks: [05_umap_leiden_clustering.ipynb](05_umap_leiden_clustering.ipynb), [06_cluster_interpretation.ipynb](06_cluster_interpretation.ipynb).
 """),

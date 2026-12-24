@@ -2,6 +2,8 @@
 
 This Napari mode compares existing Notebook 12 masks. It does not rerun Cellpose, and it is separate from Leiden exploration and formal annotation.
 
+The comparison fields are confidential unpublished H&E images from the Peng He Lab CellDIVE bladder project at UCSF. Do not share, redistribute, or upload screenshots.
+
 ## Launch
 
 ```bash

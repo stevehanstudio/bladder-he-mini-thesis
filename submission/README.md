@@ -21,4 +21,6 @@ The default notebook is self-contained. It does not require original H&E images,
 
 Original whole-slide images, ROI crops, nuclear thumbnails, segmentation masks, individual nuclear measurements, and the annotation CSV are not included. The notebook embeds de-identified aggregate tables only.
 
+The source H&E images are confidential unpublished research images from ongoing work in the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 Do not upload private tissue images to Colab unless you are authorized to do so.

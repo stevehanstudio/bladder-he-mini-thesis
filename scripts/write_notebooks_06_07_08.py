@@ -209,6 +209,8 @@ NOTEBOOK_08 = [
 
 The baseline Experiment C partition uses 16 features, 7 principal components, 15 neighbors, resolution 0.5, and seed 42. Seven principal components and seven clusters are coincidental. Leiden does not require a predetermined cluster number.
 
+Any H&E images shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 Previous notebooks: [06_cluster_interpretation.ipynb](06_cluster_interpretation.ipynb), [07_stability_and_validation.ipynb](07_stability_and_validation.ipynb).
 """),
     md("""

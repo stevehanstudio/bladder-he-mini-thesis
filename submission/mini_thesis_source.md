@@ -28,7 +28,7 @@ The computational sequence is summarized in Table 1. The sections below record d
 
 ### 2.1 Dataset and region selection
 
-The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and tissue-compartment identities have not been independently confirmed. The slide measures 113,415 × 87,668 pixels at native 40× magnification, or approximately 29.83 × 23.06 mm. Two 4,096 × 4,096 pixel ROIs were cropped at level 0 (about 1.16 mm² each). ROI 1 contains vessels, densely packed small dark nuclear profiles, and larger surrounding nuclei. ROI 2 contains clustered small dark nuclei, mixed stroma, and a dark linear region that may represent a tissue fold. These notes are visual descriptions only.
+The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and tissue-compartment identities have not been independently confirmed. The slide measures 113,415 × 87,668 pixels at native 40× magnification, or approximately 29.83 × 23.06 mm. Two 4,096 × 4,096 pixel ROIs were cropped at level 0 (about 1.16 mm² each). ROI 1 contains vessels, densely packed small dark nuclear profiles, and larger surrounding nuclei. ROI 2 contains clustered small dark nuclei, mixed stroma, and a dark linear region that may represent a tissue fold. These notes are visual descriptions only. The H&E images are confidential unpublished research images from ongoing work in the Peng He Lab CellDIVE bladder project at UCSF. They are used here only for this workshop analysis and are not to be shared, redistributed, or uploaded.
 
 ### 2.2 Analysis decisions
 

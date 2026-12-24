@@ -29,6 +29,14 @@ DOCX_PATH = SUB / "Steve_Han_Computational_Pathology_Mini_Thesis.docx"
 SAFE_DOCX_PATH = SUB / "Steve_Han_Computational_Pathology_Mini_Thesis_submission_safe.docx"
 MD_PATH = SUB / "mini_thesis_source.md"
 VERIFY_PATH = SUB / "result_verification.md"
+IMAGE_USE_NOTE = (
+    "The H&E images are confidential unpublished research images from ongoing work in the "
+    "Peng He Lab CellDIVE bladder project at UCSF. They are used here only for this workshop "
+    "analysis and are not to be shared, redistributed, or uploaded."
+)
+IMAGE_CAPTION_NOTE = (
+    " Confidential unpublished H&E images from the Peng He Lab, UCSF; not for redistribution."
+)
 GITHUB_URL = "https://github.com/stevehanstudio/bladder-he-mini-thesis"
 COLAB_URL = (
     "https://colab.research.google.com/github/stevehanstudio/"
@@ -733,7 +741,7 @@ The computational sequence is summarized in Table 1. The sections below record d
 
 ### 2.1 Dataset and region selection
 
-The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and tissue-compartment identities have not been independently confirmed. The slide measures 113,415 × 87,668 pixels at native 40× magnification, or approximately 29.83 × 23.06 mm. Two 4,096 × 4,096 pixel ROIs were cropped at level 0 (about 1.16 mm² each). ROI 1 contains vessels, densely packed small dark nuclear profiles, and larger surrounding nuclei. ROI 2 contains clustered small dark nuclei, mixed stroma, and a dark linear region that may represent a tissue fold. These notes are visual descriptions only.
+The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and tissue-compartment identities have not been independently confirmed. The slide measures 113,415 × 87,668 pixels at native 40× magnification, or approximately 29.83 × 23.06 mm. Two 4,096 × 4,096 pixel ROIs were cropped at level 0 (about 1.16 mm² each). ROI 1 contains vessels, densely packed small dark nuclear profiles, and larger surrounding nuclei. ROI 2 contains clustered small dark nuclei, mixed stroma, and a dark linear region that may represent a tissue fold. These notes are visual descriptions only. {IMAGE_USE_NOTE}
 
 ### 2.2 Analysis decisions
 
@@ -906,9 +914,9 @@ def add_common_front_matter(doc, figures=None, illustrated: bool = True) -> None
     add_paragraph(doc, "The computational sequence is summarized in Table 1. The sections below record dataset choices and analysis decisions that are not fully captured by that table.", align="justify", space_after=6)
     add_workflow_table(doc)
     add_heading_styled(doc, "2.1 Dataset and region selection", level=2)
-    add_paragraph(doc, "The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and tissue-compartment identities have not been independently confirmed. The slide measures 113,415 × 87,668 pixels at native 40× magnification, or approximately 29.83 × 23.06 mm. Two 4,096 × 4,096 pixel ROIs were cropped at level 0 (about 1.16 mm² each). ROI 1 contains vessels, densely packed small dark nuclear profiles, and larger surrounding nuclei. ROI 2 contains clustered small dark nuclei, mixed stroma, and a dark linear region that may represent a tissue fold. These notes are visual descriptions only.", align="justify", space_after=6)
+    add_paragraph(doc, "The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and tissue-compartment identities have not been independently confirmed. The slide measures 113,415 × 87,668 pixels at native 40× magnification, or approximately 29.83 × 23.06 mm. Two 4,096 × 4,096 pixel ROIs were cropped at level 0 (about 1.16 mm² each). ROI 1 contains vessels, densely packed small dark nuclear profiles, and larger surrounding nuclei. ROI 2 contains clustered small dark nuclei, mixed stroma, and a dark linear region that may represent a tissue fold. These notes are visual descriptions only. " + IMAGE_USE_NOTE, align="justify", space_after=6)
     if illustrated:
-        add_figure(doc, figures["fig1"], "Figure 1. Tissue overview. (A) Whole-slide H&E thumbnail with ROI 1 and ROI 2 locations and a 5 mm scale bar. (B) Native 40× ROI crops showing F1 dense dark profiles, F2 vascular field, F3 erythrocyte-rich field, F4 suspected fold, F5 mixed morphology, and F6 sparse profiles. Descriptive field names are visual labels, not confirmed diagnoses.")
+        add_figure(doc, figures["fig1"], "Figure 1. Tissue overview. (A) Whole-slide H&E thumbnail with ROI 1 and ROI 2 locations and a 5 mm scale bar. (B) Native 40× ROI crops showing F1 dense dark profiles, F2 vascular field, F3 erythrocyte-rich field, F4 suspected fold, F5 mixed morphology, and F6 sparse profiles. Descriptive field names are visual labels, not confirmed diagnoses." + IMAGE_CAPTION_NOTE)
         add_paragraph(doc, "Figure 1 shows that the two ROIs are spatially separate and that the later comparison fields sample dense, vascular, erythrocyte-rich, fold-like, mixed, and sparse regions. The next analysis asks whether nuclear boundaries and feature distributions differ between these regions.", align="justify", space_after=6)
     add_heading_styled(doc, "2.2 Analysis decisions", level=2)
     add_paragraph(doc, "Color deconvolution used the Ruifrok–Johnston vectors in skimage.color.rgb2hed [2, 14]. The HED transformation uses hematoxylin, eosin, and DAB stain vectors. Only the estimated hematoxylin and eosin components were used. Estimated hematoxylin optical density is an image-derived stain estimate, not DNA-specific fluorescence. Cellpose diameter 50 is an inference rescaling parameter, not a measured nuclear diameter. Equivalent diameter was computed as d = 2√(A/π). Clustering feature sets A–C are distinct from segmentation inputs A–D.", align="justify", space_after=6)
@@ -994,6 +1002,7 @@ def add_back_matter(doc) -> None:
     for ref in REFS:
         add_paragraph(doc, ref, size=10, first_line=False, space_after=1)
     add_paragraph(doc, "Software used for the saved analysis included Cellpose 4.0.8, NumPy 2.2.6, pandas 2.3.3, scikit-learn 1.7.2, scikit-image 0.25.2, UMAP 0.6.1, leidenalg 0.12.0, igraph 1.0.0, and Mahotas 1.4.18.", size=10, first_line=False, space_before=4)
+    add_paragraph(doc, "Data-use note: " + IMAGE_USE_NOTE, size=10, italic=True, first_line=False, space_before=6)
 
 
 def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path = DOCX_PATH) -> None:
@@ -1010,12 +1019,6 @@ def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path
     add_heading_styled(doc, "3.1 Nuclear segmentation and feature extraction", level=2)
     add_paragraph(doc, "Cellpose-SAM detected 11,487 objects in ROI 1 and 11,988 in ROI 2. After filtering, 10,606 and 11,073 nuclear profiles were retained (Table 2). Tissue area was 0.893 mm² and 0.927 mm², giving densities of 11,879 and 11,948 retained nuclei/mm². After excluding boundary-touching nuclei and invalid Haralick measurements, 10,573 and 11,040 nuclei remained eligible (n = 21,613).", align="justify", space_after=6)
     add_paragraph(doc, "Eligible-nucleus median diameter was 4.19 µm in ROI 1 and 4.20 µm in ROI 2. ROI 1 nuclei were more elongated (median eccentricity 0.703 versus 0.653). Median Haralick contrast was 10.68 versus 8.83, a 21.0% higher ROI 1 median; the weighted difference remained 22.3%.", align="justify", space_after=6)
-    if illustrated:
-        add_figure(doc, figures["fig2"], "Figure 2. Baseline nuclear segmentation and feature distributions. (A) ROI 1 RGB Cellpose-SAM boundaries at native 40× with a 100 µm scale bar. (B) ROI 2 H&E field. (C) Distributions of area, equivalent diameter, circularity, eccentricity, hematoxylin optical density, and Haralick entropy for retained nuclei.")
-        add_paragraph(doc, "Figure 2 shows nuclear-scale RGB boundaries and overlapping but non-identical feature distributions. Area and diameter are right-skewed, while eccentricity and texture vary continuously. These measurements do not identify cell types. The next question is whether the combined feature space contains discrete groups.", align="justify", space_after=6)
-    else:
-        add_figure(doc, figures["fig1"], "Figure 1. Distributions of area, equivalent diameter, circularity, eccentricity, hematoxylin optical density, and Haralick entropy for retained nuclei in ROI 1 and ROI 2.")
-        add_paragraph(doc, "Figure 1 shows overlapping but non-identical feature distributions. Area and diameter are right-skewed, while eccentricity and texture vary continuously. These measurements do not identify cell types. The next question is whether the combined feature space contains discrete groups.", align="justify", space_after=6)
     add_table(
         doc,
         ["Measure", "ROI 1", "ROI 2"],
@@ -1032,19 +1035,26 @@ def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path
         ],
         "Table 2. Dataset and nuclear segmentation summary by ROI. Diameter, area, eccentricity, and contrast are medians of eligible nuclei. Density uses retained nuclei and tissue area.",
     )
+    if illustrated:
+        add_figure(doc, figures["fig2"], "Figure 2. Baseline nuclear segmentation and feature distributions. (A) ROI 1 RGB Cellpose-SAM boundaries at native 40× with a 100 µm scale bar. (B) ROI 2 H&E field. (C) Distributions of area, equivalent diameter, circularity, eccentricity, hematoxylin optical density, and Haralick entropy for retained nuclei." + IMAGE_CAPTION_NOTE)
+        add_paragraph(doc, "Figure 2 shows nuclear-scale RGB boundaries and overlapping but non-identical feature distributions. Area and diameter are right-skewed, while eccentricity and texture vary continuously. These measurements do not identify cell types. The next question is whether the combined feature space contains discrete groups.", align="justify", space_after=6)
+    else:
+        add_figure(doc, figures["fig1"], "Figure 1. Distributions of area, equivalent diameter, circularity, eccentricity, hematoxylin optical density, and Haralick entropy for retained nuclei in ROI 1 and ROI 2.")
+        add_paragraph(doc, "Figure 1 shows overlapping but non-identical feature distributions. Area and diameter are right-skewed, while eccentricity and texture vary continuously. These measurements do not identify cell types. The next question is whether the combined feature space contains discrete groups.", align="justify", space_after=6)
 
     add_heading_styled(doc, "3.2 Unsupervised clustering and spatial distribution", level=2)
     add_paragraph(doc, "Feature set C retained 7 principal components and 92.3% of variance. Leiden clustering produced 7 groups. The low silhouette score of 0.086 indicates weak separation among the seven clusters in the selected principal component space. The observed overlap is consistent with gradual morphological variation, although the underlying population structure remains uncertain [9].", align="justify", space_after=6)
     add_paragraph(doc, "Cluster 1 contained more elongated profiles and was more common in ROI 1 (28.8% versus 18.0%). Cluster 4 contained larger, paler profiles. These labels remain descriptive (Table 3).", align="justify", space_after=6)
-    add_cluster_table(doc)
     if illustrated:
         add_figure(doc, figures["fig3"], "Figure 3. Clustering feature set C. (A) Cumulative PCA variance; seven components were retained to exceed 90%. (B) UMAP display colored by Leiden cluster. UMAP was used for visualization only. (C) Cluster median heatmap of morphology, staining, and Haralick features.")
         add_paragraph(doc, "Figure 3 shows that seven principal components capture most of the selected variance, while UMAP neighborhoods overlap. The heatmap distinguishes small dark, elongated, and larger paler groups. The next question is whether those groups occupy exclusive tissue regions and remain stable across Leiden restarts.", align="justify", space_after=6)
-        add_figure(doc, figures["fig4"], "Figure 4. Spatial distribution and clustering stability for feature set C. (A, B) Leiden cluster centroids on ROI 1 and ROI 2. (C) Pairwise adjusted Rand index across ten seeds on the fixed neighborhood graph. (D) Neighborhood-stability distributions by baseline cluster.")
+        add_cluster_table(doc)
+        add_figure(doc, figures["fig4"], "Figure 4. Spatial distribution and clustering stability for feature set C. (A, B) Leiden cluster centroids on ROI 1 and ROI 2. (C) Pairwise adjusted Rand index across ten seeds on the fixed neighborhood graph. (D) Neighborhood-stability distributions by baseline cluster." + IMAGE_CAPTION_NOTE)
         add_paragraph(doc, "Figure 4 shows mixed local neighborhoods rather than exclusive regional occupancy. Pairwise ARI is only moderate, even though neighborhood stability within the baseline partition is high. The next question is whether the measured objects themselves depend on segmentation input.", align="justify", space_after=6)
     else:
         add_figure(doc, figures["fig2"], "Figure 2. Clustering feature set C. (A) Cumulative PCA variance. (B) UMAP display colored by Leiden cluster. (C) Cluster median heatmap.")
         add_paragraph(doc, "Figure 2 shows that seven principal components capture most of the selected variance, while UMAP neighborhoods overlap. The heatmap distinguishes small dark, elongated, and larger paler groups. The next question is whether cluster composition and Leiden assignments are stable.", align="justify", space_after=6)
+        add_cluster_table(doc)
         add_figure(doc, figures["fig3"], "Figure 3. Cluster composition and stability. (A) Cluster composition within each ROI. (B) Pairwise ARI across ten seeds on the fixed neighborhood graph. (C) Neighborhood-stability distributions by baseline cluster.")
         add_paragraph(doc, "Figure 3 shows that cluster 1 is more common in ROI 1, while pairwise ARI remains only moderate. The next question is whether the measured objects themselves depend on segmentation input.", align="justify", space_after=6)
 
@@ -1065,7 +1075,7 @@ def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path
         "Table 4. Segmentation-input comparison across the six Notebook 12 fields. Values are pooled object counts and pooled medians, not the median of field medians.",
     )
     if illustrated:
-        add_figure(doc, figures["fig5"], "Figure 5. Segmentation inputs A and C in representative fields. (A, C, E) Original RGB fields F1, F5, and F6. (B, D, F) Pixels present in input C and absent from input A. (G) Field-level median diameters and median paired C − A diameter differences.")
+        add_figure(doc, figures["fig5"], "Figure 5. Segmentation inputs A and C in representative fields. (A, C, E) Original RGB fields F1, F5, and F6. (B, D, F) Pixels present in input C and absent from input A. (G) Field-level median diameters and median paired C − A diameter differences." + IMAGE_CAPTION_NOTE)
         add_paragraph(doc, "Figure 5 shows that input C often extended beyond dark nuclear interiors, especially in F1 and F5. The next quality-control question is whether alternative stain inputs also detect erythrocyte-like objects.", align="justify", space_after=6)
     else:
         add_figure(doc, figures["fig4"], "Figure 4. Segmentation-input comparison. (A) Field-level A versus C median diameters and paired diameter differences. (B) Equivalent-diameter distributions for segmentation inputs A–D across all six fields.")
@@ -1074,7 +1084,7 @@ def build_docx(figures: dict[str, Path], *, illustrated: bool = True, path: Path
     add_heading_styled(doc, "3.5 Erythrocyte-like detections and annotation pilot", level=2)
     add_paragraph(doc, "In F3, the heuristic flag identified 0 of 83 A objects, 269 of 359 B objects (74.9%), 306 of 414 C objects (73.9%), and 277 of 367 D objects (75.5%). Input D contained no eosin channel, so removing eosin alone did not eliminate these detections. The flags are not validated false-positive rates.", align="justify", space_after=6)
     if illustrated:
-        add_figure(doc, figures["fig6"], "Figure 6. Erythrocyte-rich field F3. (A) Original H&E, estimated hematoxylin and eosin channels, and segmentation overlays for inputs A, C, and D. (B) Equivalent-diameter distributions for segmentation inputs A–D across all six fields.")
+        add_figure(doc, figures["fig6"], "Figure 6. Erythrocyte-rich field F3. (A) Original H&E, estimated hematoxylin and eosin channels, and segmentation overlays for inputs A, C, and D. (B) Equivalent-diameter distributions for segmentation inputs A–D across all six fields." + IMAGE_CAPTION_NOTE)
         add_paragraph(doc, "Figure 6 shows residual erythrocyte-like structures after stain separation and a larger diameter distribution for input C. These observations motivated a small annotation pilot to test whether combined morphology labels can support later supervised classification.", align="justify", space_after=6)
     else:
         add_figure(doc, figures["fig5"], "Figure 5. Heuristic erythrocyte-like flag percentages in field F3 for segmentation inputs A–D.")

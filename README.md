@@ -2,6 +2,8 @@
 
 This working title is provisional. Diagnosis, grade, and tissue-compartment identities have not been confirmed by a pathologist.
 
+The H&E images used in this project are confidential unpublished research images from ongoing work in the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 ## Mini-thesis and computational notebook
 
 The primary illustrated mini-thesis is retained locally. Public sharing of that microscopy report is not authorized.
@@ -137,7 +139,7 @@ Clusters 0, 1, and 3 on UMAP:
 
 ![Clusters 0 1 3](figures/09_cluster_separation_and_overlap/previews/umap_clusters_0_1_3.png)
 
-H&E crops, ROI images, and segmentation overlays are not shown here. Sharing of those images is restricted.
+H&E crops, ROI images, and segmentation overlays are not shown here. Those images are confidential unpublished research images from the Peng He Lab at UCSF and are not for redistribution.
 
 ## Viewers
 
@@ -146,6 +148,8 @@ Jupyter viewer:
 ```python
 from he_mini.viewer import HEViewer
 ```
+
+The Jupyter and Napari viewers display confidential unpublished H&E images from the Peng He Lab CellDIVE bladder project at UCSF. Do not share screenshots or exported images.
 
 Click **Activate viewer** before using the mouse wheel. Escape restores notebook scrolling. Shift+wheel also zooms.
 

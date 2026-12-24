@@ -2,6 +2,8 @@
 
 Napari is optional. The analysis notebooks continue to run without it.
 
+The viewer displays confidential unpublished H&E images from the Peng He Lab CellDIVE bladder project at UCSF. Do not share, redistribute, or upload screenshots or exported images.
+
 ## Environment
 
 Reuse the existing `napari-env` environment:

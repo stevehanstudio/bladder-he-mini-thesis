@@ -2,6 +2,8 @@
 
 This workflow collects provisional morphology and segmentation-QC labels. It does not assign confirmed cell types.
 
+Annotation uses confidential unpublished H&E images from the Peng He Lab CellDIVE bladder project at UCSF. Nuclear thumbnails and viewer screenshots are not to be shared, redistributed, or uploaded.
+
 Annotation mode opens a dedicated viewer. It does not load Leiden controls, UMAP, the feature explorer, or the measurement inspector.
 
 ## Prepare queues

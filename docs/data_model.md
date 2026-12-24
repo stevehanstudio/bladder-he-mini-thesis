@@ -2,6 +2,8 @@
 
 This note records the current data model after the native 40x segmentation, shared-quantization features, and Leiden clustering.
 
+The H&E images are confidential unpublished research images from ongoing work in the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 ## Authoritative analysis files
 
 These files are the current source of truth. They stay local.

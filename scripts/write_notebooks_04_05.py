@@ -36,6 +36,8 @@ NOTEBOOK_04 = [
 
 This notebook explains how a filtered Cellpose mask becomes a table of nuclear measurements. The production functions live in `src/he_mini/`. The current feature matrix uses shared Haralick quantization across both ROIs.
 
+The H&E images and overlays shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 The masks represent **nuclear profiles**, not complete cell boundaries. Cytoplasm, membrane shape, and extracellular matrix are outside the measured region.
 
 See also: [03_nuclear_segmentation.ipynb](03_nuclear_segmentation.ipynb), [glossary](../docs/glossary.md), [references](../docs/references.md).
@@ -347,6 +349,8 @@ NOTEBOOK_05 = [
 # 5. Unsupervised morphological populations
 
 This notebook explores nuclear heterogeneity without predefined cell-type labels. Leiden clusters are morphological groups, not confirmed biological cell types.
+
+Spatial maps in this notebook use confidential unpublished H&E images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
 
 Previous notebook: [04_feature_extraction.ipynb](04_feature_extraction.ipynb).  
 Next notebooks: [06_cluster_interpretation.ipynb](06_cluster_interpretation.ipynb) and [07_stability_and_validation.ipynb](07_stability_and_validation.ipynb).

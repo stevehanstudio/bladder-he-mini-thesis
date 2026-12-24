@@ -38,6 +38,8 @@ The main question is: how well separated are the seven Leiden morphological clus
 
 This notebook keeps Experiment C, resolution 0.5, seed 42 as the reference partition. It does not recluster nuclei.
 
+Any H&E or nuclear images shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 Previous notebooks: [07_stability_and_validation.ipynb](07_stability_and_validation.ipynb), [08_leiden_resolution_analysis.ipynb](08_leiden_resolution_analysis.ipynb).
 """),
     md("""
@@ -213,6 +215,8 @@ NOTEBOOK_10 = [
 # 10. Manual annotation and quality control
 
 The goal is to prepare independent human-reviewed morphology labels for a later Random Forest experiment. Pathologist-confirmed tumor or immune-cell labels are not available. This notebook does not invent those identities.
+
+Nuclear thumbnails and H&E context images shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
 
 The provisional morphology categories are:
 

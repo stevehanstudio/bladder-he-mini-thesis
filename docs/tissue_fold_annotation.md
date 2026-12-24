@@ -2,6 +2,8 @@
 
 ROI 2 metadata records a tissue fold. A dark linear region is visible on the native 40x crop, but no reviewed exclusion mask is stored with the baseline analysis.
 
+The ROI 2 crop is a confidential unpublished H&E image from the Peng He Lab CellDIVE bladder project at UCSF. It is not to be shared, redistributed, or uploaded.
+
 Dark staining alone is not used to classify a fold. Dense lymphoid aggregates and other genuine tissue structures can also appear dark.
 
 ## Manual annotation

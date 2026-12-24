@@ -25,6 +25,8 @@ CELLS = [
 
 This notebook is a visual reference for nuclear morphology, staining, and texture in the native 40x bladder H&E dataset. It uses the saved segmentation masks and feature tables. It does not recompute Cellpose, PCA, UMAP, or Leiden clustering.
 
+The H&E images and nuclear thumbnails shown here are confidential unpublished research images from the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
+
 The atlas is educational. It does not assign biological cell identities and it is not a training set for later classification.
 
 ## Table of contents

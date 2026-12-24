@@ -122,6 +122,8 @@ December 2026
 GitHub: https://github.com/stevehanstudio/bladder-he-mini-thesis
 
 This notebook is a condensed computational companion to the mini-thesis. It uses permitted aggregate numerical results from a larger local investigation. Original H&E images, nuclear thumbnails, segmentation masks, and individual nuclear measurements are not included.
+
+The source H&E images are confidential unpublished research images from ongoing work in the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded.
 """))
     cells.append(md("""
 ## Contents
@@ -220,7 +222,7 @@ print("RUN_STABILITY_ANALYSIS =", RUN_STABILITY_ANALYSIS)
 
 The primary dataset is one bladder H&E whole-slide image. Diagnosis, grade, and tissue-compartment identities have not been independently confirmed. The slide measures 113,415 × 87,668 pixels at native 40× magnification and 0.263012 µm/pixel. Two regions of interest (ROIs) were cropped at level 0. Each ROI is 4,096 × 4,096 pixels.
 
-The sharing note for this project states that H&E images are not to be shared, redistributed, or uploaded. Project documentation also keeps ROI images, masks, and per-nucleus feature tables local. This notebook therefore uses aggregate numerical summaries only.
+The source H&E images are confidential unpublished research images from ongoing work in the Peng He Lab CellDIVE bladder project at UCSF. They are not to be shared, redistributed, or uploaded. Project documentation also keeps ROI images, masks, and per-nucleus feature tables local. This notebook therefore uses aggregate numerical summaries only.
 
 The tables embedded below were generated from local saved results: ROI detection and tissue-area summaries, eligible-nucleus feature medians, Feature Set C clustering summaries, ten-seed Leiden labels, six-field segmentation-input summaries, F3 erythrocyte-like counts, and a de-identified annotation aggregate.
 
